@@ -1,1 +1,71 @@
-# HelpDesk Shield 
+# HelpDesk Shield
+
+A prototype that stops attackers who pose as employees from talking a help desk into resetting accounts. The agent
+records what the caller claims. The server scores the risk and keeps the action locked until the real employee is
+verified through a channel already on file. No role can override the lock.
+
+All people and numbers are fictional. Calls, messages, ID checks and resets are simulated and marked that way in the audit log.
+
+## Run it
+
+Needs Node.js 24 or newer and nothing else: there are no packages to install.
+
+```
+./run.sh          start the app at http://localhost:3000
+./run.sh test     run the tests
+./run.sh demos    click through the four demos in Chrome
+./run.sh seed     reset all data, including the audit log
+```
+
+`run.sh` uses Node from `.node/` if present, then other copies it knows about, then the one on your PATH. It also turns on
+the demo controls on the Security screen. Start with `DEMO_CONTROLS=0 ./run.sh` to hide them.
+
+## The four demos
+
+Pick a person on the first screen, and use "Switch person" to change. The agent's form has a button that fills in each call.
+
+1. **Normal reset.** Lena (employee) sends a password reset and confirms it. Callum (agent) picks it up, calls back and
+   performs it. Lena opens the link in her app. Medium risk.
+2. **Fake CFO.** Callum presses "Fake CFO call" and opens the request. It is Critical because the caller offered a new
+   number. Dorian, the real CFO, presses "This wasn't me" and the account is frozen.
+3. **Lost phone.** Callum presses "Lost phone" and arranges a video check. Samuel (checker) and Bridget (manager) confirm,
+   Bridget approves, Callum performs it, and Jonah opens the link from email. High risk.
+4. **Second try.** Noor, a different agent, gets the same fake CFO call. The app links it, forces Critical and alerts
+   Helena (security), who can see why.
+
+## How risk is decided
+
+Each signal adds points: Medium from 25, High from 50, Critical from 80. Some actions have a minimum band, and seven rules
+force Critical whatever the score. The band can rise during a request but never fall. Security admins see the points and
+rules for every request under "Why?". Agents see neutral wording, and the employee sees none of it.
+
+## Where things are
+
+| File | Does |
+|---|---|
+| `src/lib/risk.ts` | Signals, the seven Critical rules, required steps |
+| `src/lib/policy.ts` | Weights, limits, two-person policy changes |
+| `src/lib/verification.ts` | Request state, time limits, tokens |
+| `src/lib/actions.ts` | Action service, the only part that can change accounts |
+| `src/lib/workflow.ts` | What each role can do |
+| `src/lib/api.ts` | Every endpoint with the roles allowed to call it |
+| `src/lib/identity/` | Typed interfaces, read-only directory client, mock identity server |
+| `src/page.html`, `src/server.ts` | The web page and the server |
+
+To connect a real identity server, replace `identity/directory.ts` and `identity/writer.ts`.
+
+## Known limitations
+
+- **Not Next.js or Tailwind.** The original brief asked for both. This fast build uses plain Node and one HTML page. The
+  API takes a standard web `Request` and returns a `Response`, so it can be mounted in a Next.js route later.
+- Sign-in is a list of test accounts with no password. Real use needs company single sign-on.
+- Risk weights are set by hand, not learned from real incidents.
+- The agent records how a callback went. A dishonest agent could record a false result, so credential changes also need
+  the employee's app confirmation or an identity check.
+- The app treats a manager as absent only if the directory says so. Otherwise the named backup can also approve.
+- Changes made directly in the identity system are detected when the Security screen is open, not by a background job.
+- The policy screen edits weights, bands, limits and shared lines. Minimum bands, backups and approvers can be changed
+  only through the API.
+- The audit chain detects altered rows. Detecting removed final rows or a full rewrite needs the latest hash stored elsewhere.
+- An attacker who holds both the employee's unlocked phone and their number can pass Low and Medium.
+- The TypeScript has not been run through the type checker, because that package was not installed.

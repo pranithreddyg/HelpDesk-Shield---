@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HelpDesk Shield</title>
+<style>
+:root{--bg:#eef2f3;--card:#fff;--ink:#14232b;--mute:#566870;--line:#d3dcdf;--accent:#0b5c6b;--soft:#e3eef0;
+--amber:#8a5000;--amberbg:#fdf1dc;--green:#17663a;--greenbg:#e0f3e7;--ice:#1c4f8c;--icebg:#e1ecfa;--red:#a01c1c;--redbg:#fbe4e2}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{background:var(--ink);color:#fff;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 20px}
+header b{font-size:17px}header>button{background:none;border-color:#6b848f;color:#fff}header nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+header nav button{background:none;border:0;color:#c3d2d7;padding:6px 10px;border-radius:6px}header nav button[aria-current]{background:#2b3f49;color:#fff}
+header select{background:#2b3f49;color:#fff;border-color:#48606b;width:auto;max-width:240px}
+main{max-width:1180px;margin:0 auto;padding:22px 20px 60px}h1{font-size:23px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}p{margin:0 0 10px}
+.mute{color:var(--mute)}.small{font-size:13px}.grid{display:grid;gap:16px}.two{grid-template-columns:minmax(300px,380px) 1fr;align-items:start}
+.cards{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 12px}
+button.go{background:var(--accent);border-color:var(--accent);color:#fff}button.stop{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid #4aa3b5;outline-offset:2px}
+input,select,textarea{width:100%;border:1px solid #a9b8be;border-radius:7px;padding:7px 9px;background:#fff}input[type=checkbox]{width:auto;margin-right:7px}
+label{display:block;margin-bottom:9px;font-size:14px}label.c{margin-bottom:4px}fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:8px 12px}legend{font-size:13px;color:var(--mute);padding:0 4px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tag{display:inline-block;border-radius:5px;padding:1px 8px;font-size:13px;font-weight:600;background:#e7ecee}
+.Medium{background:var(--amberbg);color:var(--amber)}.High{background:#fbdcc4;color:#853600}.Critical{background:var(--red);color:#fff}.Low{background:var(--greenbg);color:var(--green)}
+.lock{border-radius:10px;padding:16px 18px;margin-bottom:14px;border:1px solid}.lock strong{font-size:21px;display:block}
+.v-no{background:var(--amberbg);color:var(--amber);border-color:#ecd09b}.v-yes{background:var(--greenbg);color:var(--green);border-color:#a5d8b8}.v-ice{background:var(--icebg);color:var(--ice);border-color:#a9c6ea}.v-den{background:var(--redbg);color:var(--red);border-color:#eeb4af}
+.seg{display:flex;gap:5px;margin-top:10px}.seg i{flex:1;height:8px;border-radius:4px;background:currentColor;opacity:.2}.seg i.d{opacity:1}
+ol.steps{list-style:none;margin:0;padding:0}ol.steps li{border-top:1px solid var(--line);padding:11px 0}ol.steps li:first-child{border:0}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:var(--mute);font-weight:500;font-size:13px}td,th{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}thead th{border:0}.scroll{overflow-x:auto}
+.stat b{display:block;font-size:30px;line-height:1.1}.say{border-left:4px solid var(--accent);background:var(--soft);padding:10px 14px;border-radius:0 8px 8px 0;margin-bottom:8px}
+button.item{display:block;width:100%;text-align:left;margin-bottom:8px}button.item[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 4px 0 var(--accent)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:8px;max-width:90vw}#toast.bad{background:var(--red)}#toast:empty{display:none}
+code{font-size:12px}@media(max-width:800px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main id="main"></main>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+// h`` escapes everything interpolated unless it is already markup made by h``.
+class Html{constructor(s){this.s=s}toString(){return this.s}}
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const put=v=>v instanceof Html?v.s:Array.isArray(v)?v.map(put).join(""):v===false||v==null?"":esc(v);
+const h=(s,...v)=>new Html(s.reduce((a,x,i)=>a+put(v[i-1])+x));
+const $=s=>document.querySelector(s);
+const ACTIONS={account_unlock:"Account unlock",password_reset:"Password reset",mfa_reset:"MFA reset",recovery_contact_change:"Recovery contact change",device_enrollment:"Device enrollment",permission_elevation:"Permission elevation"};
+const PERMS=["Finance reports (read)","Customer records (read)","Production support"];
+const CHANNELS=["registered app","work mobile","personal mobile","desk phone","work email","personal email"],REASONS=["lost","broken","no signal","travelling","locked out","other"];
+const PRESSURE={urgency:"Urgency or a deadline",authority:"Claimed authority",secrecy:"Asked for secrecy",verification_declined:"Declined verification"};
+let S={},tab="",picked=null,toastTimer;
+const time=t=>new Date(t).toLocaleString([], {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const tag=b=>h`<span class="tag ${b}">${b}</span>`;
+const opts=(o,sel)=>(Array.isArray(o)?o.map(x=>[x,x]):Object.entries(o)).map(([k,v])=>h`<option value="${k}" ${k===sel?new Html("selected"):""}>${v}</option>`);
+function toast(m,bad){clearTimeout(toastTimer);$("#toast").textContent=m;$("#toast").className=bad?"bad":"";toastTimer=setTimeout(()=>$("#toast").textContent="",5000)}
+async function api(method,path,body){
+  const r=await fetch("/api/"+path,{method,headers:{"content-type":"application/json"},body:method==="POST"?JSON.stringify(body??{}):undefined});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");return j}
+const get=p=>api("GET",p);
+
+const TABS={portal:["My requests","employee"],agent:["Help desk","agent"],checks:["Identity checks","identity_checker","manager"],approvals:["Approvals","manager","security_admin"],security:["Security","security_admin"],policy:["Policy","security_admin"],audit:["Audit log","security_admin"]};
+const allowed=()=>S.user?Object.keys(TABS).filter(t=>TABS[t].slice(1).some(r=>S.user.roles.includes(r))):[];
+
+function top_(){
+  $("#top").innerHTML=h`<b>HelpDesk Shield</b><nav>${allowed().map(t=>h`<button data-tab="${t}" ${t===tab?new Html('aria-current="page"'):""}>${TABS[t][0]}</button>`)}</nav>
+  ${S.user&&h`<span class="small">${S.user.name}, ${S.user.title}</span><button data-do="out">Switch person</button>`}`}
+
+// ---- Screens ----
+const CAST=[["E1006","none","Help desk agent","Opens and handles requests"],["E1007","none","Second agent","Also an identity checker"],["E1013","app","Employee, on their phone","Demo 1"],["E1002","app","The real CFO, on their phone","Demo 2"],["E1016","none","Employee who lost their phone","Demo 3"],["E1008","none","Identity checker","Checks photo ID"],["E1015","none","Manager","Approves for Sales"],["E1010","none","Security admin","Incidents, policy, audit"],["E1011","none","Second security admin","Approves policy changes"]];
+const signin=()=>h`<h1>Who are you playing?</h1><p class="mute">Test accounts with fictional data. Attackers are stopped by the server, not by how convincing they sound.</p>
+<div class="grid cards">${CAST.map(([id,d,what,note])=>{const p=S.accounts.find(a=>a.id===id);return h`<button class="card" style="text-align:left" data-in="${id}" data-device="${d}"><b>${p.name}</b><br>${what}<br><span class="mute small">${note}</span></button>`})}</div>
+<div class="card" style="margin-top:16px"><h2>Anyone else</h2><div class="row"><select id="who" aria-label="Person" style="width:auto">${S.accounts.map(a=>h`<option value="${a.id}">${a.name}, ${a.title}</option>`)}</select>
+<select id="dev" aria-label="Device" style="width:auto">${opts({app:"on their registered phone",laptop:"on a registered laptop",none:"on an unregistered device"})}</select><button class="go" data-do="in">Sign in</button></div></div>
+<div class="card" style="margin-top:16px"><h2>Four demos</h2><ol><li><b>Normal reset.</b> Lena asks for a password reset in her own portal. The agent picks it up, Lena confirms in the app, the agent calls back, and the link arrives in the app.</li>
+<li><b>Fake CFO.</b> The agent presses "Fake CFO call" and opens the request. It is Critical. Sign in as Dorian and press "This wasn't me".</li>
+<li><b>Lost phone.</b> The agent presses "Lost phone" and arranges a video check. Samuel and Bridget confirm, Bridget approves, and Jonah gets the link by email.</li>
+<li><b>Second try.</b> After demo 2, sign in as Noor and press "Fake CFO call". The app links the two and alerts security.</li></ol></div>`;
+
+const actionPick=()=>h`<label>Action<select name="action" data-do="perm">${opts(ACTIONS,"password_reset")}</select></label><label class="perm" hidden>Permission<select name="actionDetail">${opts(PERMS)}</select></label>`;
+const valueBox=a=>a==="recovery_contact_change"?h`<label>New recovery email<input name="value" type="email" required></label>`:a==="device_enrollment"?h`<label>Name of the new device<input name="value" required value="New phone"></label>`:"";
+
+const screens={
+portal:{form:()=>h`<h1>My requests</h1><p class="mute">You are ${S.user.device==="app"?"in your registered app":S.user.device==="laptop"?"on your registered laptop":"on a device we don't recognize"}.</p><div class="grid two">
+<form class="card" data-form="portal"><h2>Ask for help</h2>${actionPick()}<label class="c"><input type="checkbox" name="lost">I lost the phone with my registered app</label><button class="go">Send request</button></form><div id="live"></div></div>`,
+load:()=>get("me"),live:d=>h`<div class="card"><h2>Requests on your account</h2>${d.requests.length?d.requests.map(r=>h`<div style="border-top:1px solid var(--line);padding:12px 0"><b>${r.action}</b> ${r.actionDetail} <span class="mute small">started in ${r.startedIn}, ${time(r.createdAt)}</span><br>${r.status}
+${r.canConfirm&&h`<p class="say">Only confirm if <b>you</b> asked for this. If someone is pushing you to confirm, deny it.</p>`}<div class="row">${r.canConfirm&&h`<button class="go" data-answer="confirm" data-id="${r.id}">Yes, I asked for this</button>`}${r.canDeny&&h`<button data-answer="deny" data-id="${r.id}">Deny</button>`}${r.canReport&&h`<button class="stop" data-answer="not_me" data-id="${r.id}">This wasn't me</button>`}</div></div>`):h`<p class="mute">No requests yet.</p>`}</div>
+<div class="card" style="margin-top:16px"><h2>Messages <span class="mute small">(simulated)</span></h2>${d.messages.length?d.messages.map(m=>h`<div style="border-top:1px solid var(--line);padding:9px 0"><span class="mute small">${m.channel}, ${time(m.at)}</span><br>${m.body}${m.link&&h`<form data-form="link" data-token="${m.link.token}" style="margin-top:8px">${valueBox(m.link.action)}<button class="go">Open one-time link and finish: ${ACTIONS[m.link.action]}</button><p class="small mute">Simulated. This app never asks for a password or code.</p></form>`}</div>`):h`<p class="mute">No messages.</p>`}</div>`},
+
+agent:{form:()=>h`<h1>Help desk</h1><p class="mute">Record what the requester says. The server decides what proof is needed.</p><div class="grid two"><div><form class="card" data-form="agent"><h2>New request</h2>
+<div class="row" style="margin-bottom:10px"><button type="button" data-fill="cfo">Fake CFO call</button><button type="button" data-fill="lost">Lost phone</button><button type="button" data-fill="ok">Normal call</button></div>
+<label>Name they gave<input name="name" required></label><label>Employee ID they gave<input name="employeeId"></label><label>Manager they named<input name="manager"></label>
+<label>How they reached you<select name="origin">${opts({phone:"Phone",chat:"Chat",email:"Email",walk_up:"Walk-up"})}</select></label><label>Number or email they used<input name="contactChannel" placeholder="Leave empty if withheld"></label>
+${actionPick()}<label>New callback number they offered<input name="callbackOffered" placeholder="Never dialed, only recorded"></label>
+<fieldset><legend>What you noticed</legend>${Object.entries(PRESSURE).map(([k,v])=>h`<label class="c"><input type="checkbox" name="pressure" value="${k}">${v}</label>`)}</fieldset>
+<fieldset><legend>Channels they say they can't use</legend>${CHANNELS.map(c=>h`<div class="row" style="margin-bottom:5px"><span style="flex:1;font-size:14px">${c}</span><select name="un" data-channel="${c}" aria-label="${c}" style="width:130px"><option value="">available</option>${opts(REASONS)}</select></div>`)}</fieldset>
+<button class="go">Open request</button></form></div><div id="live"></div></div>`,
+load:async()=>{const list=await get("agent/requests");if(picked&&!list.some(r=>r.id===picked&&!r.unclaimed))picked=null;return{list,d:picked&&await get("agent/requests/"+picked)}},
+live:({list,d})=>h`${d&&detail(d)}<div class="card"><h2>Your requests and the portal queue</h2>${list.length?list.map(r=>h`<button class="item" ${r.unclaimed?h`data-claim="${r.id}"`:h`data-pick="${r.id}" aria-pressed="${r.id===picked}"`}><b>${r.name}</b>, ${r.action} ${tag(r.band)}<br><span class="small mute">${r.unclaimed?"From the portal. Press to handle it.":r.verdict}, ${time(r.createdAt)}</span></button>`):h`<p class="mute">Nothing here yet. Open a request on the left.</p>`}</div>`},
+
+checks:{form:()=>h`<h1>Identity checks</h1><p class="mute">If you are not certain, choose "Not sure". An in-person check will be required.</p><div id="live"></div>`,
+load:async()=>{const no={waiting:[],onSite:[]},r=S.user.roles;const[c,m]=await Promise.all([r.includes("identity_checker")?get("checker/checks"):no,r.includes("manager")?get("manager/checks"):no]);return{waiting:[...c.waiting,...m.waiting],onSite:c.onSite}},
+live:d=>h`${d.waiting.map(c=>h`<form class="card" style="margin-bottom:14px" data-form="check" data-id="${c.requestId}" data-kind="${c.kind}"><h2>${c.employee}: ${c.action} ${tag(c.band)}</h2>
+<p>${{in_person:"In-person check. Compare the photo ID with the person and the company photo record.",video_checker:"Supervised video check. Compare the photo ID with the person on screen.",video_manager:"Supervised video check. Join because you know this person."}[c.kind]}</p>
+${c.kind==="video_manager"?h`<label class="c"><input type="checkbox" name="knows">I know this person personally</label>`:h`<label>Document type<select name="documentType" style="max-width:260px">${opts(["Employee badge","Passport","Driving licence","National ID card"])}</select></label>`}
+<div class="row"><button class="go" value="confirmed">It is them</button><button value="unsure">Not sure</button><button class="stop" value="not_match">It is not them</button></div></form>`)}
+${d.onSite.map(c=>h`<form class="card" style="margin-bottom:14px" data-form="onsite" data-id="${c.requestId}"><h2>${c.employee} is with you: ${c.action}</h2>${valueBox(c.actionId)}<button class="go">Employee completed the change on site</button></form>`)}
+${!d.waiting.length&&!d.onSite.length&&h`<div class="card mute">No checks are waiting for you.</div>`}`},
+
+approvals:{form:()=>h`<h1>Approvals</h1><p class="mute">The app chose you. Never approve because of a call, email or message.</p><div id="live"></div>`,load:()=>get("approvals"),
+live:d=>d.length?d.map(a=>h`<div class="card" style="margin-bottom:12px"><h2>${a.employee}: ${a.action} ${a.actionDetail} ${tag(a.band)}</h2><p class="mute">${a.kind==="manager"?"Manager":"Security"} approval${a.asBackup?", you are the backup":""}. Requested ${time(a.requestedAt)}. Started by ${a.origin.replace("_","-")}.</p>${a.canDecide?h`<div class="row"><button class="go" data-approve="approve" data-id="${a.id}">Approve</button><button class="stop" data-approve="reject" data-id="${a.id}">Reject</button></div>`:h`<span class="tag">${a.status}</span>`}</div>`):h`<div class="card mute">Nothing is waiting for you.</div>`},
+
+security:{form:()=>h`<h1>Security</h1><div id="live"></div>`,load:async()=>({...(await get("security/dashboard")),d:picked&&await get("security/requests/"+picked)}),
+live:x=>h`${!x.identityOnline&&h`<div class="lock v-den"><strong>Identity server unreachable</strong>Every sensitive action is blocked until it is back.</div>`}
+<div class="grid cards" style="margin-bottom:16px">${[["Attempts stopped, 7 days",x.counts.blocked],["Accounts frozen now",x.counts.frozen],["Open incidents",x.counts.open],["Completed safely, 7 days",x.counts.completed]].map(([l,n])=>h`<div class="card stat"><b>${n}</b>${l}</div>`)}</div>
+${x.d&&secDetail(x.d)}<div class="card" style="margin-bottom:16px"><h2>Incidents</h2>${x.incidents.length?x.incidents.map(i=>h`<div style="border-top:1px solid var(--line);padding:11px 0"><span class="tag ${i.status==="open"?(i.freezes?"Critical":"High"):""}">${i.status==="open"?(i.freezes?"Frozen":"Alert"):"Resolved"}</span> <b>${i.accountName}</b> ${i.summary} <span class="small mute">${time(i.opened_at)}</span>
+${i.request_id&&h` <button class="small" data-pick="${i.request_id}">See why</button>`}${i.status==="open"?h`<form data-form="resolve" data-id="${i.id}" class="row" style="margin-top:8px">${!!i.freezes&&h`<select name="method" aria-label="How you confirmed" style="width:auto">${opts({callback:"Confirmed by callback",in_person:"Confirmed in person"})}</select>`}<input name="findings" required placeholder="What you found" aria-label="Findings" style="flex:1;min-width:180px;width:auto"><button>${i.freezes?"Release freeze":"Resolve"}</button></form>`:h`<div class="small mute">${i.resolvedBy}: ${i.findings}</div>`}</div>`):h`<p class="mute">No incidents.</p>`}</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:16px"><div class="card"><h2>Most targeted</h2>${x.targeted.length?h`<table><thead><tr><th>Employee</th><th>Risky attempts</th><th>Stopped</th></tr></thead><tbody>${x.targeted.map(t=>h`<tr><td>${t.name}</td><td>${t.attempts}</td><td>${t.stopped}</td></tr>`)}</tbody></table>`:h`<p class="mute">Nobody this week.</p>`}</div>
+${S.demoControls&&h`<div class="card"><h2>Demo controls</h2><p class="small mute">These act on the mock identity server, not on HelpDesk Shield.</p><div class="row"><button data-demo="${x.identityOnline?"off":"on"}">${x.identityOnline?"Take identity server offline":"Bring identity server back"}</button><button data-demo="reset">Reset Lena directly, bypassing the app</button></div></div>`}</div>
+<div class="card scroll"><h2>Requests</h2><table><thead><tr><th>Account</th><th>Action</th><th>Band</th><th>Verdict</th><th>Channel</th><th>Agent</th><th>Linked</th><th></th></tr></thead><tbody>${x.requests.map(r=>h`<tr><td>${r.employee}</td><td>${r.action}</td><td>${tag(r.band)}</td><td>${r.verdict}</td><td>${r.channel??r.origin}</td><td>${r.agent}</td><td>${r.linked.length||""}</td><td><button class="small" data-pick="${r.requestId}">Why?</button></td></tr>`)}</tbody></table></div>`},
+
+policy:{form:()=>h`<h1>Policy</h1><p class="mute">One security admin proposes a change and a different one approves it.</p><div id="live"></div>`,load:()=>get("policy"),once:true,
+live:p=>{const a=p.versions.find(v=>v.version===p.active),wait=p.versions.filter(v=>v.status==="proposed");S.policy=a.settings;return h`${wait.map(v=>h`<div class="card" style="margin-bottom:14px"><h2>Proposed version ${v.version}</h2><p>${v.note}</p><ul>${diff(a.settings,v.settings).map(x=>h`<li>${x}</li>`)}</ul><div class="row"><button class="go" data-policy="approve" data-id="${v.version}" ${v.proposed_by===S.user.id?new Html("disabled"):""}>Approve</button><button data-policy="reject" data-id="${v.version}" ${v.proposed_by===S.user.id?new Html("disabled"):""}>Reject</button>${v.proposed_by===S.user.id&&h`<span class="mute small">Someone else must decide.</span>`}</div></div>`)}
+<form class="card" data-form="policy"><h2>Version ${a.version}, in use</h2><div class="grid cards">${["bands","limits","rates","weights"].map(g=>h`<fieldset><legend>${{bands:"Score needed for each band",limits:"Limits",rates:"Rate limits",weights:"Risk weights"}[g]}</legend>${Object.entries(a.settings[g]).map(([k,v])=>h`<label class="row c"><span style="flex:1">${p.signals[k]??k.replace(/([A-Z])/g," $1").toLowerCase()}</span><input type="number" name="${g}.${k}" value="${v}" style="width:80px"></label>`)}</fieldset>`)}</div>
+<label>Shared company lines, one per line<textarea name="sharedLines" rows="2">${a.settings.sharedLines.join("\n")}</textarea></label><label>What changes and why<input name="note" required></label><button class="go">Propose change</button></form>`}},
+
+audit:{form:()=>h`<h1>Audit log</h1><form class="row" data-form="search" style="margin:10px 0"><input name="q" aria-label="Search" placeholder="Search by person, event or request" style="max-width:360px"><button>Search</button><a href="/api/audit/export" download>Export everything</a></form><div id="live"></div>`,load:()=>get("audit?q="+encodeURIComponent(S.q??"")),
+live:a=>h`<div class="lock ${a.chain.ok?"v-yes":"v-den"}"><strong>${a.chain.ok?"Log is intact":"Log was altered at row "+a.chain.brokenAt}</strong>${a.chain.rows} rows checked</div><div class="card scroll"><table><thead><tr><th>#</th><th>When</th><th>Who</th><th>Event</th><th>Account</th><th>Details</th></tr></thead><tbody>${a.rows.map(r=>h`<tr><td>${r.seq}</td><td>${time(r.at)}</td><td>${r.actorName}</td><td>${r.type}${r.simulated?h` <span class="tag">simulated</span>`:""}</td><td>${r.account_id}</td><td><code>${r.detail}</code></td></tr>`)}</tbody></table></div>`}};
+
+const diff=(a,b,p="")=>Object.keys({...a,...b}).flatMap(k=>typeof a[k]==="object"&&a[k]&&!Array.isArray(a[k])?diff(a[k],b[k],p+k+" "):JSON.stringify(a[k])===JSON.stringify(b[k])?[]:[`${p}${k}: ${JSON.stringify(a[k])} to ${JSON.stringify(b[k])}`]);
+
+function detail(d){
+  const cls={Verified:"v-yes","Not verified":"v-no","Suspected impersonation":"v-ice",Denied:"v-den"}[d.verdict],done=d.steps.filter(s=>s.done).length;
+  const head={open:"Locked",unlocked:"Unlocked",link_sent:"Verified, link sent",completed:"Completed",refused:"Locked, request refused",expired:"Locked, request expired",frozen:"Frozen",denied:"Closed"}[d.state];
+  const acts={app:s=>!/waiting/.test(s.status)&&h`<button data-post="prompt">Send app prompt</button>`,
+    callback:()=>d.callbackOpen?h`<form data-form="callback" class="row"><span class="small">They said they want:</span><select name="statedAction" aria-label="Action stated" style="width:auto"><option value="">choose</option>${opts(ACTIONS)}</select><button class="go" value="confirmed">Confirmed</button><button value="no_answer">No answer or voicemail</button><button class="stop" value="denied">They didn't ask for this</button></form>`:h`<button data-post="callback">End this contact and call the number on file</button>`,
+    id_check:()=>h`<div class="row">${d.videoAllowed&&h`<button data-post="id-check" data-method="video">Arrange video check</button>`}<button data-post="id-check" data-method="in_person">Arrange in-person check</button></div>`};
+  return h`<div class="lock ${cls}" role="status"><strong>${head}</strong>${d.verdict}. ${d.claim.name}, ${d.actionLabel} ${d.actionDetail} ${tag(d.band)}${d.steps.length?h`<div class="seg">${d.steps.map(s=>h`<i class="${s.done?"d":""}"></i>`)}</div><span class="small">${done} of ${d.steps.length} steps done. ${d.deadline&&`Time limit: ${time(d.deadline)}`}</span>`:""}</div>
+  ${d.underReview&&h`<div class="lock v-ice"><strong>Security review</strong>Nothing can proceed on this account until security releases it.</div>`}
+  ${d.showScript&&h`<div class="card" style="margin-bottom:14px"><h2>What to say</h2><p class="say">"I need to complete our verification steps before I can continue."</p><p class="say">"I understand this is urgent. The fastest way is for me to call you back on the number we have on file."</p><p class="small mute">Following procedure is never rude, and a real colleague loses nothing from a callback. Don't say which checks matched or why it is taking longer.</p></div>`}
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:14px"><div class="card"><h2>Steps</h2>${d.steps.length?h`<ol class="steps">${d.steps.map(s=>h`<li><b>${s.done?"✓ ":""}${s.label}</b><br><span class="small mute">${s.status}</span>${!s.done&&d.state==="open"&&!d.underReview&&acts[s.kind]&&h`<div style="margin-top:7px">${acts[s.kind](s)}</div>`}</li>`)}</ol>`:h`<p class="mute">No steps are open.</p>`}<button class="go" data-post="execute" ${d.state==="unlocked"?"":new Html("disabled")}>${d.state==="unlocked"?"Perform":"Locked:"} ${d.actionLabel}</button>${d.delivery&&h`<p class="small mute" style="margin-top:8px">${d.delivery}</p>`}</div>
+  <div class="card"><h2>What the server found</h2><table><tbody>${d.match&&Object.entries({name:"Name",employeeId:"Employee ID",manager:"Manager"}).map(([k,l])=>h`<tr><td>${l}</td><td>${d.match[k]}</td></tr>`)}<tr><td>Contact channel</td><td>${d.contactChannel}</td></tr><tr><td>Device</td><td>${d.device}</td></tr></tbody></table><ul>${d.reasons.map(r=>h`<li>${r}</li>`)}</ul><p class="small mute">Matching details are not proof of identity.</p></div></div>
+  ${["open","unlocked","link_sent"].includes(d.state)&&h`<form class="card" data-form="observe" style="margin-bottom:14px"><h2>Something new happened</h2><div class="row"><select name="pressure" aria-label="Observation" style="width:auto"><option value="">no new pressure</option>${opts(PRESSURE)}</select><input name="callbackOffered" aria-label="Number offered" placeholder="Number they offered" style="width:190px"><button>Record</button></div></form>`}`}
+
+const secDetail=d=>{const a=d.assessments[0];return h`<div class="card" style="margin-bottom:16px;border-color:var(--accent)"><div class="row"><h2 style="flex:1;margin:0">Why ${d.employee}'s ${d.action} is ${d.band}</h2><button data-do="close">Close</button></div><p class="mute">${d.verdict}. Score ${a.score}, policy version ${a.policyVersion}. Agent: ${d.agent??"none"}. Channel: ${d.channel??"none"}.</p>
+${a.tripwires.length?h`<h2>Forced to Critical by</h2><ul>${a.tripwires.map(t=>h`<li><b>${t.id}</b> ${t.label}</li>`)}</ul>`:""}<table><thead><tr><th>Signal</th><th>Weight</th></tr></thead><tbody>${a.signals.map(s=>h`<tr><td>${s.label}${s.note&&`: ${s.note}`}</td><td>+${s.weight}</td></tr>`)}</tbody></table>
+${d.linked.length?h`<h2 style="margin-top:12px">Linked requests</h2><ul>${d.linked.map(l=>h`<li>${l.employee}, ${l.action}, ${l.state}, agent ${l.agent??"none"}, ${time(l.createdAt)}</li>`)}</ul>`:""}</div>`};
+
+// ---- Rendering: forms stay put, only #live refreshes, and never while someone is typing in it ----
+let lastLive="";
+async function live(force){
+  const t=tab,el=$("#live");if(!S.user||!el)return;
+  if(!force&&(screens[t].once||el.contains(document.activeElement)&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))return;
+  if(!force&&[...el.querySelectorAll("input,select")].some(i=>i.type==="checkbox"?i.checked!==i.defaultChecked:i.tagName==="SELECT"?i.selectedIndex>0&&!i.options[i.selectedIndex].defaultSelected:i.value!==i.defaultValue))return;
+  try{const html=String(screens[t].live(await screens[t].load()));if(t===tab&&(force||html!==lastLive)){$("#live").innerHTML=html;lastLive=html}}
+  catch(e){if(force)$("#live").innerHTML=String(h`<div class="lock v-den"><strong>Blocked</strong>${e.message}</div>`)}}
+async function show(t){tab=t;picked=null;lastLive="";top_();$("#main").innerHTML=String(S.user?screens[t].form():signin());await live(true)}
+async function boot(){S={...S,...await get("session")};if(S.user)S.user.device=S.user.deviceKind;const a=allowed();await show(S.user?.device==="app"?"portal":a.find(t=>t!=="portal"&&t!=="checks")??a.find(t=>t==="checks")??"portal")}
+async function attempt(fn,done){try{const r=await fn();if(done)toast(done);await live(true);return r}catch(e){toast(e.message,true);await live(true)}}
+
+const FILL={cfo:{name:"Dorian Achterberg",employeeId:"E1002",manager:"Marguerite Solberg",contactChannel:"+1 555 0199",callbackOffered:"+1 555 0199",action:"mfa_reset",pressure:["urgency","authority"]},
+lost:{name:"Jonah Petrov",employeeId:"E1016",contactChannel:"+1 555 0177",action:"device_enrollment",un:{"registered app":"lost","work mobile":"lost"}},
+ok:{name:"Lena Fischer",employeeId:"E1013",contactChannel:"+1 555 0113",action:"password_reset"}};
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b||b.type==="submit"&&b.closest("form"))return;const x=b.dataset;
+  if(x.tab)return show(x.tab);
+  if(x.in||x.do==="in"){try{await api("POST","session",{userId:x.in??$("#who").value,device:x.in?x.device:$("#dev").value});await boot()}catch(err){toast(err.message,true)}return}
+  if(x.do==="out"){await api("DELETE","session");S.user=null;return show("")}
+  if(x.do==="close"){picked=null;return live(true)}
+  if(x.pick){picked=x.pick;await live(true);return $("#live").scrollIntoView({block:"start"})}
+  if(x.claim)return attempt(async()=>{await api("POST",`agent/requests/${x.claim}/claim`);picked=x.claim},"You are handling this request");
+  if(x.answer)return attempt(()=>api("POST",`me/requests/${x.id}/respond`,{decision:x.answer}),{confirm:"Confirmed",deny:"Denied. Nothing was changed.",not_me:"Reported. The request is frozen and security has been alerted."}[x.answer]);
+  if(x.post)return attempt(()=>api("POST",`agent/requests/${picked}/${x.post}`,x.method?{method:x.method}:{}),{prompt:"Prompt sent",callback:"Calling the number on file (simulated)",execute:"Done. Only the employee can see the result.","id-check":"Check arranged"}[x.post]);
+  if(x.approve)return attempt(()=>api("POST",`approvals/${x.id}`,{decision:x.approve}),"Recorded");
+  if(x.policy)return attempt(()=>api("POST",`policy/${x.id}`,{decision:x.policy}),"Recorded");
+  if(x.demo)return attempt(()=>api("POST","demo",x.demo==="reset"?{directReset:"E1013"}:{online:x.demo==="on"}),"Done");
+  if(x.fill){const f=b.closest("form"),v=FILL[x.fill];f.reset();for(const k of ["name","employeeId","manager","contactChannel","callbackOffered","action"])if(v[k])f.elements[k].value=v[k];
+    f.querySelectorAll("[name=pressure]").forEach(c=>c.checked=!!v.pressure?.includes(c.value));f.querySelectorAll("[name=un]").forEach(s=>s.value=v.un?.[s.dataset.channel]??"");f.querySelector(".perm").hidden=true}});
+document.addEventListener("change",e=>{if(e.target.dataset.do==="perm")e.target.form.querySelector(".perm").hidden=e.target.value!=="permission_elevation"});
+document.addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.target,d=new FormData(f),v=k=>d.get(k)||undefined,how=e.submitter?.value,x=f.dataset;
+  const act=()=>({action:v("action"),...(v("action")==="permission_elevation"?{actionDetail:v("actionDetail")}:{})});
+  const run={
+    portal:()=>attempt(()=>api("POST","me/requests",{...act(),unavailable:d.get("lost")?[{channel:"registered app",reason:"lost"},{channel:"work mobile",reason:"lost"}]:[]}),"Request sent"),
+    link:()=>attempt(()=>api("POST","me/links",{token:x.token,value:v("value")}),"Finished"),
+    agent:()=>attempt(async()=>{picked=(await api("POST","agent/requests",{...act(),name:v("name"),employeeId:v("employeeId"),manager:v("manager"),origin:v("origin"),contactChannel:v("contactChannel"),callbackOffered:v("callbackOffered"),pressure:d.getAll("pressure"),unavailable:[...f.querySelectorAll("[name=un]")].filter(s=>s.value).map(s=>({channel:s.dataset.channel,reason:s.value}))})).id;f.reset();scrollTo(0,0)},"Request opened"),
+    callback:()=>attempt(()=>api("POST",`agent/requests/${picked}/callback-result`,{outcome:how,statedAction:v("statedAction")}),"Call result recorded"),
+    observe:()=>attempt(()=>api("POST",`agent/requests/${picked}/observations`,{pressure:v("pressure")?[v("pressure")]:[],callbackOffered:v("callbackOffered")}),"Recorded"),
+    check:()=>attempt(()=>x.kind==="video_manager"?api("POST",`manager/checks/${x.id}`,{knowsPerson:!!d.get("knows"),result:how}):api("POST",`checker/checks/${x.id}`,{kind:x.kind,result:how,documentType:v("documentType")}),"Recorded"),
+    onsite:()=>attempt(()=>api("POST",`checker/checks/${x.id}/complete`,{value:v("value")}),"Completed"),
+    resolve:()=>attempt(()=>api("POST",`security/incidents/${x.id}/resolve`,{method:v("method"),findings:v("findings")}),"Resolved"),
+    search:()=>{S.q=v("q");return live(true)},
+    policy:()=>attempt(()=>{const s=structuredClone(S.policy);for(const[k,n]of d)if(k.includes(".")){const[g,i]=k.split(".");s[g][i]=Number(n)}s.sharedLines=String(d.get("sharedLines")).split("\n").map(l=>l.trim()).filter(Boolean);return api("POST","policy",{settings:s,note:v("note")})},"Proposed. Another security admin must approve it."),
+  }[x.form];await run()});
+setInterval(live,4000);boot();
+</script>
+</body>
+</html>
