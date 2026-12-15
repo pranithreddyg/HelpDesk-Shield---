@@ -1,4 +1,4 @@
-# Helpdesk (name not yet decided)
+# HelpDesk Shield
 
 A help desk identity verification app. It checks that a person asking for access
 is really the employee they claim to be, and keeps sensitive actions locked until
@@ -24,7 +24,8 @@ The decision should not depend on whether an agent believes the caller.
 - Knowing personal details, such as an employee ID or date of birth, never counts
   as proof of identity.
 - Sensitive actions stay locked until the required checks pass.
-- Agents cannot override the lock.
+- Agents cannot override the lock, or go around it by resetting accounts directly
+  in the company's login system.
 - If a check fails or is unavailable, the request is denied by default.
 
 The app cannot read someone's intentions. It checks whether they can prove their
@@ -46,6 +47,18 @@ identity.
 | Medium | App confirmation and a callback to the number on file |
 | High | Both of the above, plus manager approval |
 | Critical | All of the above, plus security team approval |
+
+**Password and MFA resets always need a callback**, even at low risk. App
+confirmation alone does not prove who is calling: the real employee could tap
+"Confirm" by mistake while an attacker is on the phone. The agent ends the original
+call and continues only on the callback to the number on file.
+
+### Carrying out a reset
+
+- Help desk agents have no direct reset rights in the company's login system. A
+  separate, restricted service performs the reset, and only after verification.
+- Reset links go only to a verified channel belonging to the employee. They are
+  never shown to the agent or given to the caller.
 
 ### Verdicts
 
