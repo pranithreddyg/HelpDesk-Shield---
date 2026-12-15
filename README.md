@@ -24,7 +24,7 @@ the demo controls on the Security screen. Start with `DEMO_CONTROLS=0 ./run.sh` 
 
 | Portal | Address | For | What happens there |
 |---|---|---|---|
-| Request | `/request` | Every employee | Ask for help, send the help desk a message, confirm or deny, press "This wasn't me", open one-time links |
+| Request | `/request` | Every employee | Ask for help, send the help desk a message or image, confirm or deny, press "This wasn't me", open one-time links |
 | Action | `/action` | Staff only | Log contacts, verify, approve, perform the action, review incidents, policy and audit |
 
 Each portal has its own sign-in, and the server rejects one portal's session in the other. Employees with no staff role
@@ -81,7 +81,9 @@ To connect a real identity server, replace `identity/directory.ts` and `identity
 - **Not Next.js or Tailwind.** The original brief asked for both. This fast build uses plain Node and one HTML page. The
   API takes a standard web `Request` and returns a `Response`, so it can be mounted in a Next.js route later.
 - Messages go one way, from the employee to the help desk. The app refuses messages that look like they hold a password or
-  code, but this catches only common forms.
+  code, but this catches only common forms, and it does not read text inside images.
+- An image is only supporting information. It never unlocks a step, because images are easy to fake. The page shrinks images
+  and removes hidden photo details before sending. Images are stored unencrypted in the local database.
 - Sign-in is a list of test accounts with no password. Real use needs company single sign-on.
 - Risk weights are set by hand, not learned from real incidents.
 - The agent records how a callback went. A dishonest agent could record a false result, so credential changes also need

@@ -7,11 +7,20 @@ import { normalizeChannel } from "./identity/directory.ts";
 import { isFrozen, type IncidentRow } from "./incidents.ts";
 import { activePolicy } from "./policy.ts";
 import { matchClaim, neutralReasons, TRIPWIRES, type Assessment, type Claim, type Plan, type RequestRow, type TripwireId } from "./risk.ts";
-import { ACTION_LABEL, atLeast, VERDICT, type Action } from "./types.ts";
+import { ACTION_LABEL, atLeast, must, VERDICT, type Action } from "./types.ts";
 import { approvals, isDone, load, planOf, prepare, refresh, steps, type ApprovalRow, type StepRow } from "./verification.ts";
 
 const LIVE = ["open", "unlocked", "link_sent"];
-const messagesOn = (id: string) => all<{ body: string; at: number }>("SELECT body, at FROM request_messages WHERE request_id = ? ORDER BY id", id);
+const messagesOn = (id: string) =>
+  all<{ body: string; at: number; image: number | null }>(
+    "SELECT m.body, m.at, i.message_id image FROM request_messages m LEFT JOIN message_images i ON i.message_id = m.id WHERE m.request_id = ? ORDER BY m.id", id);
+/** Only the account owner, the agent handling the request, and security can open an image. */
+export function messageImage(id: string, who: { account?: string; agent?: string }) {
+  const i = get<{ type: string; data: Uint8Array<ArrayBuffer>; account_id: string; agent_id: string | null }>(
+    "SELECT i.type, i.data, r.account_id, r.agent_id FROM message_images i JOIN request_messages m ON m.id = i.message_id JOIN requests r ON r.id = m.request_id WHERE i.message_id = ?", id);
+  must(i && (!who.account || i.account_id === who.account) && (!who.agent || i.agent_id === who.agent), 404, "Image not found");
+  return i;
+}
 const nameOf = (id: string | null) => (id ? (get<{ name: string }>("SELECT name FROM users WHERE id = ?", id)?.name ?? id) : null);
 const latestAssessment = (id: string) => {
   const a = get<{ score: number; signals: string; tripwires: string; policy_version: number; at: number }>(

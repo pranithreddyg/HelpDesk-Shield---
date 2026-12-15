@@ -361,3 +361,27 @@ test("a requester's messages reach the agent, prove nothing, and cannot carry co
   await emp1.ok(`me/requests/${id}/respond`, { decision: "deny" });
   assert.equal((await emp1.post(`me/requests/${id}/messages`, { message: "hello" })).status, 409, "closed");
 });
+
+test("images reach only the owner, the handling agent and security, and prove nothing", async () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const emp1 = await as(WHO.emp1, "app");
+  const a = await as(WHO.agent);
+  const { id } = await emp1.ok("me/requests", { action: "password_reset", image: png.toString("base64") });
+  const image = (await emp1.get("me")).body.requests[0].messages[0].image;
+  const fetchAs = async (c: { cookie: string }, portal: string) => api.handle(new Request(`http://test/api/${portal}/images/${image}`, { headers: { cookie: c.cookie } }));
+  assert.equal((await fetchAs(a, "agent")).status, 404, "not handling it yet");
+  await a.ok(`agent/requests/${id}/claim`);
+  const d = await detail(a, id);
+  assert.deepEqual([d.band, d.state, d.steps.filter((s: any) => s.done).length], ["Medium", "open", 0]);
+  for (const [c, portal] of [[emp1, "me"], [a, "agent"], [await as(WHO.sec), "security"]] as const) {
+    const res = await fetchAs(c, portal);
+    assert.equal(res.headers.get("content-type"), "image/png");
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), png);
+  }
+  assert.equal((await fetchAs(await as(WHO.emp2, "app"), "me")).status, 404);
+  assert.equal((await fetchAs(await as(WHO.agent2), "agent")).status, 404);
+  const send = async (body: object) => (await emp1.post(`me/requests/${id}/messages`, body)).status;
+  assert.equal(await send({ image: Buffer.from("<svg onload='alert(1)'/>").toString("base64") }), 400);
+  assert.equal(await send({ image: "A".repeat(2_700_001) }), 413);
+  assert.equal(await send({}), 400);
+});

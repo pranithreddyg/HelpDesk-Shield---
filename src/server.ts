@@ -11,7 +11,7 @@ await directory.getEmployee("startup-check").catch((e: Error) => console.error(`
 const page = new URL("./page.html", import.meta.url);
 const port = Number(process.env.PORT ?? 3000);
 const SAFE = {
-  "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+  "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
 };
@@ -26,7 +26,7 @@ createServer(async (req, res) => {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > 100_000) return void res.writeHead(413).end();
+    if (size > 3_000_000) return void res.writeHead(413).end();
     chunks.push(c);
   }
   const out = await handle(
@@ -36,5 +36,5 @@ createServer(async (req, res) => {
       body: req.method === "POST" ? Buffer.concat(chunks) : undefined,
     }),
   );
-  res.writeHead(out.status, { ...SAFE, ...Object.fromEntries(out.headers) }).end(await out.text());
+  res.writeHead(out.status, { ...SAFE, ...Object.fromEntries(out.headers) }).end(Buffer.from(await out.arrayBuffer()));
 }).listen(port, "127.0.0.1", () => console.log(`HelpDesk Shield: http://localhost:${port}`));

@@ -73,6 +73,8 @@ try {
   await click("form[data-form=portal] button.go");
   await see("I forgot it after my holiday <b>sorry</b>");
   await js(`document.querySelector("form[data-form=message] input").value = "I am at my desk until 5"`);
+  await js(`(async()=>{const c=document.createElement("canvas");c.width=2400;c.height=900;const g=c.getContext("2d");g.fillStyle="#a01c1c";g.fillRect(0,0,2400,900);g.fillStyle="#fff";g.font="120px sans-serif";g.fillText("Sign-in error: password expired",200,480);
+    const t=new DataTransfer();t.items.add(new File([await new Promise(r=>c.toBlob(r))],"error.png",{type:"image/png"}));document.querySelector("form[data-form=message] [type=file]").files=t.files})()`);
   await click("form[data-form=message] button");
   await see("I am at my desk until 5");
   await shot("1-message");
@@ -81,6 +83,7 @@ try {
   await be("S2021");
   await click("[data-claim]");
   await see("Message from the requester");
+  await until(() => js(`document.querySelector("#live img")?.naturalWidth === 1600`), "the image, shrunk to 1600 pixels");
   await click("[data-post=callback]");
   await until(() => js(`(()=>{const s=document.querySelector("[name=statedAction]");if(s)s.value="password_reset";return !!s})()`), "call form");
   await click("form[data-form=callback] button", "Confirmed");

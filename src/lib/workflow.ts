@@ -97,7 +97,7 @@ export async function openByAgent(
   });
 }
 
-export async function openInPortal(actor: Actor, input: { action: Action; actionDetail: string | null; unavailable: Unavailable[] }, message?: string): Promise<string> {
+export async function openInPortal(actor: Actor, input: { action: Action; actionDetail: string | null; unavailable: Unavailable[] }, message: Message | null): Promise<string> {
   const rec = await directory.getEmployee(actor.id);
   const registered = Boolean(actor.deviceId && rec?.devices.some((d) => d.id === actor.deviceId && !d.lost));
   const id = await open(actor, {
@@ -108,20 +108,24 @@ export async function openInPortal(actor: Actor, input: { action: Action; action
   return id;
 }
 
-/** Words only. A message never counts as proof and never changes the score or a step. */
-function saveMessage(actor: Actor, r: RequestRow, body: string) {
+export type Message = { body: string; image: { type: string; data: Buffer } | null };
+
+/** A message or image never counts as proof and never changes the score or a step. */
+function saveMessage(actor: Actor, r: RequestRow, { body, image }: Message) {
   tx(() => {
     insert("request_messages", { request_id: r.id, body, at: clock.now() });
-    audit("message.sent", actor.id, { account: r.account_id, request: r.id, detail: { length: body.length } });
+    const id = get<{ id: number }>("SELECT last_insert_rowid() id")!.id;
+    if (image) insert("message_images", { message_id: id, ...image });
+    audit("message.sent", actor.id, { account: r.account_id, request: r.id, detail: { length: body.length, imageBytes: image?.data.length ?? 0 } });
   });
 }
 
-export function sendMessage(actor: Actor, id: string, body: string) {
+export function sendMessage(actor: Actor, id: string, message: Message) {
   const r = refresh(id);
   must(r.account_id === actor.id, 404, "Request not found");
   must(LIVE.includes(r.state), 409, "This request is already closed");
   if (countRecent("message.sent", "request_id", id, HOUR) >= MESSAGES_PER_HOUR) limited("messages", actor.id, r.account_id, id);
-  saveMessage(actor, r, body);
+  saveMessage(actor, r, message);
 }
 
 // ---- Employee -----------------------------------------------------------------------------------

@@ -74,7 +74,7 @@ export function seed({ people, ...approval }: Cast = DEMO) {
 
   tx(() => {
     db.exec("DROP TRIGGER IF EXISTS audit_no_delete");
-    for (const t of ["notifications", "delivery_links", "action_tokens", "approvals", "verification_steps", "risk_assessments", "request_messages", "requests", "incidents", "sessions", "policies", "cursors", "users", "audit_events"]) db.exec(`DELETE FROM ${t}`);
+    for (const t of ["notifications", "delivery_links", "action_tokens", "approvals", "verification_steps", "risk_assessments", "message_images", "request_messages", "requests", "incidents", "sessions", "policies", "cursors", "users", "audit_events"]) db.exec(`DELETE FROM ${t}`);
     db.exec("CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit_events BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END");
     // People who have left have no sign-in account.
     for (const p of people.filter((x) => x.status !== "offboarded")) {

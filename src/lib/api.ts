@@ -48,6 +48,21 @@ const message = (v: unknown) => {
   must(!text || !SECRET.test(text), 400, "Never send a password or code. Remove it and try again.");
   return text;
 };
+/** The bytes decide the type, never the sender. SVG is left out because it can carry scripts. */
+const image = (v: unknown): { type: string; data: Buffer } | null => {
+  if (v === undefined || v === null) return null;
+  must(typeof v === "string" && v.length <= 2_700_000, 413, "The image is too large. The limit is 2 MB.");
+  const data = Buffer.from(v, "base64");
+  const type = data.subarray(0, 3).toString("hex") === "ffd8ff" ? "image/jpeg" : data.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" ? "image/png" : null;
+  must(type, 400, "Attach a JPEG or PNG image");
+  return { type, data };
+};
+const messageFrom = (b: Body): flow.Message | null => {
+  const m = { body: message(b.message) ?? "", image: image(b.image) };
+  return m.body || m.image ? m : null;
+};
+const sendImage = (i: { type: string; data: Uint8Array<ArrayBuffer> }) =>
+  new Response(i.data, { headers: { "content-type": i.type, "content-disposition": "inline" } });
 
 const demoControls = () => process.env.DEMO_CONTROLS === "1";
 const ok = { ok: true };
@@ -79,9 +94,15 @@ export const ROUTES: Route[] = [
   ["GET", "me", ANYONE, ({ actor }) => views.employeeHome(actor)],
   ["POST", "me/requests", ANYONE, async ({ actor, body }) => {
     const action = oneOf(body.action, ACTIONS, "Action");
-    return { id: await flow.openInPortal(actor, { action, actionDetail: actionDetail(action, body.actionDetail), unavailable: unavailable(body.unavailable) }, message(body.message)) };
+    return { id: await flow.openInPortal(actor, { action, actionDetail: actionDetail(action, body.actionDetail), unavailable: unavailable(body.unavailable) }, messageFrom(body)) };
   }],
-  ["POST", "me/requests/:id/messages", ANYONE, ({ actor, id, body }) => (flow.sendMessage(actor, id, str(message(body.message), "Message", 500)), ok)],
+  ["POST", "me/requests/:id/messages", ANYONE, ({ actor, id, body }) => {
+    const m = messageFrom(body);
+    must(m, 400, "Write a message or attach an image");
+    flow.sendMessage(actor, id, m);
+    return ok;
+  }],
+  ["GET", "me/images/:id", ANYONE, ({ actor, id }) => sendImage(views.messageImage(id, { account: actor.id }))],
   ["POST", "me/requests/:id/respond", ANYONE, async ({ actor, id, body }) => {
     await flow.respond(actor, id, oneOf(body.decision, ["confirm", "deny", "not_me"], "Answer"));
     return ok;
@@ -106,6 +127,7 @@ export const ROUTES: Route[] = [
     return { id };
   }],
   ["GET", "agent/requests/:id", AGENT, ({ actor, id }) => (flow.mine(actor, id), views.agentDetail(actor, id))],
+  ["GET", "agent/images/:id", AGENT, ({ actor, id }) => sendImage(views.messageImage(id, { agent: actor.id }))],
   ["POST", "agent/requests/:id/claim", AGENT, ({ actor, id }) => (flow.claimPortalRequest(actor, id), ok)],
   ["POST", "agent/requests/:id/observations", AGENT, async ({ actor, id, body }) => {
     await flow.observe(actor, id, {
@@ -164,6 +186,7 @@ export const ROUTES: Route[] = [
     return { ...views.dashboard(), identityOnline };
   }],
   ["GET", "security/requests/:id", SECURITY, ({ id }) => views.securityDetail(id)],
+  ["GET", "security/images/:id", SECURITY, ({ id }) => sendImage(views.messageImage(id, {}))],
   ["POST", "security/incidents/:id/resolve", SECURITY, ({ actor, id, body }) => {
     resolveIncident(actor, id, opt(body.method, "Method"), str(body.findings, "Findings", 2000));
     return ok;
