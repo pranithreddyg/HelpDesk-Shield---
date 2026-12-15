@@ -41,6 +41,14 @@ const pressure = (v: unknown) => listOf(v, "Observations", (x) => oneOf(x, PRESS
 export const PERMISSIONS = ["Finance reports (read)", "Customer records (read)", "Production support"] as const;
 const actionDetail = (action: Action, v: unknown) => (action === "permission_elevation" ? oneOf(v, PERMISSIONS, "Permission") : null);
 
+/** shortcut: spots common forms of passwords and codes, use a secrets scanner before real employees type here. */
+const SECRET = /\b\d{6,8}\b|\b(password|passcode|pin|code)\b\s*(is|:|=)/i;
+const message = (v: unknown) => {
+  const text = opt(v, "Message", 500);
+  must(!text || !SECRET.test(text), 400, "Never send a password or code. Remove it and try again.");
+  return text;
+};
+
 const demoControls = () => process.env.DEMO_CONTROLS === "1";
 const ok = { ok: true };
 const portalOf = (id: string): Portal => oneOf(id, PORTALS, "Portal");
@@ -71,8 +79,9 @@ export const ROUTES: Route[] = [
   ["GET", "me", ANYONE, ({ actor }) => views.employeeHome(actor)],
   ["POST", "me/requests", ANYONE, async ({ actor, body }) => {
     const action = oneOf(body.action, ACTIONS, "Action");
-    return { id: await flow.openInPortal(actor, { action, actionDetail: actionDetail(action, body.actionDetail), unavailable: unavailable(body.unavailable) }) };
+    return { id: await flow.openInPortal(actor, { action, actionDetail: actionDetail(action, body.actionDetail), unavailable: unavailable(body.unavailable) }, message(body.message)) };
   }],
+  ["POST", "me/requests/:id/messages", ANYONE, ({ actor, id, body }) => (flow.sendMessage(actor, id, str(message(body.message), "Message", 500)), ok)],
   ["POST", "me/requests/:id/respond", ANYONE, async ({ actor, id, body }) => {
     await flow.respond(actor, id, oneOf(body.decision, ["confirm", "deny", "not_me"], "Answer"));
     return ok;

@@ -81,6 +81,10 @@ CREATE TABLE IF NOT EXISTS notifications (
   request_id TEXT, link_id TEXT, at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, at);
+CREATE TABLE IF NOT EXISTS request_messages (
+  id INTEGER PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id), body TEXT NOT NULL, at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_request ON request_messages(request_id);
 CREATE TABLE IF NOT EXISTS incidents (
   id TEXT PRIMARY KEY, type TEXT NOT NULL, account_id TEXT, request_id TEXT, channel TEXT, summary TEXT NOT NULL,
   freezes INTEGER NOT NULL, status TEXT NOT NULL, opened_at INTEGER NOT NULL,

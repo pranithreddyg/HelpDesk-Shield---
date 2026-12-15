@@ -69,11 +69,18 @@ try {
 
   console.log("Demo 1: normal password reset");
   await be("E1001", "app");
+  await js(`document.querySelector("[name=message]").value = "I forgot it after my holiday <b>sorry</b>"`);
   await click("form[data-form=portal] button.go");
+  await see("I forgot it after my holiday <b>sorry</b>");
+  await js(`document.querySelector("form[data-form=message] input").value = "I am at my desk until 5"`);
+  await click("form[data-form=message] button");
+  await see("I am at my desk until 5");
+  await shot("1-message");
   await click("[data-answer=confirm]");
   await see("Waiting for checks");
   await be("S2021");
   await click("[data-claim]");
+  await see("Message from the requester");
   await click("[data-post=callback]");
   await until(() => js(`(()=>{const s=document.querySelector("[name=statedAction]");if(s)s.value="password_reset";return !!s})()`), "call form");
   await click("form[data-form=callback] button", "Confirmed");

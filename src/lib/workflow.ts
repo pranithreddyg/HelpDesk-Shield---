@@ -13,6 +13,9 @@ import {
   unavailableOf, type ApprovalRow, type StepKind, type StepRow,
 } from "./verification.ts";
 
+const LIVE = ["open", "unlocked", "link_sent"];
+const MESSAGES_PER_HOUR = 10;
+
 function limited(what: string, actor: string, account: string | null, request: string | null): never {
   audit("rate.limited", actor, { account, request, detail: { what } });
   throw new ApiError(429, "Limit reached. Please wait before trying again.");
@@ -94,18 +97,35 @@ export async function openByAgent(
   });
 }
 
-export async function openInPortal(actor: Actor, input: { action: Action; actionDetail: string | null; unavailable: Unavailable[] }): Promise<string> {
+export async function openInPortal(actor: Actor, input: { action: Action; actionDetail: string | null; unavailable: Unavailable[] }, message?: string): Promise<string> {
   const rec = await directory.getEmployee(actor.id);
   const registered = Boolean(actor.deviceId && rec?.devices.some((d) => d.id === actor.deviceId && !d.lost));
-  return open(actor, {
+  const id = await open(actor, {
     ...input, accountId: actor.id, origin: "portal", deviceState: registered ? "registered" : "unregistered", agentId: null,
     claim: { name: actor.name }, contactChannel: null, callbackOffered: null, pressure: [], notes: "",
   });
+  if (message) saveMessage(actor, load(id), message);
+  return id;
+}
+
+/** Words only. A message never counts as proof and never changes the score or a step. */
+function saveMessage(actor: Actor, r: RequestRow, body: string) {
+  tx(() => {
+    insert("request_messages", { request_id: r.id, body, at: clock.now() });
+    audit("message.sent", actor.id, { account: r.account_id, request: r.id, detail: { length: body.length } });
+  });
+}
+
+export function sendMessage(actor: Actor, id: string, body: string) {
+  const r = refresh(id);
+  must(r.account_id === actor.id, 404, "Request not found");
+  must(LIVE.includes(r.state), 409, "This request is already closed");
+  if (countRecent("message.sent", "request_id", id, HOUR) >= MESSAGES_PER_HOUR) limited("messages", actor.id, r.account_id, id);
+  saveMessage(actor, r, body);
 }
 
 // ---- Employee -----------------------------------------------------------------------------------
 
-const LIVE = ["open", "unlocked", "link_sent"];
 
 export async function respond(actor: Actor, id: string, decision: "confirm" | "deny" | "not_me") {
   const r = refresh(id);

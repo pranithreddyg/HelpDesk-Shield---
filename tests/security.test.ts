@@ -336,3 +336,28 @@ test("the demo has ten numbered employees who ask and five staff who act", async
   assert.deepEqual(await accounts("action"), ["Help Desk Agent 1", "Help Desk Agent 2", "Identity Checker", "Manager", "Security Admin"]);
   assert.equal((await raw("POST", "session/request", { userId: "S2021" })).status, 403);
 });
+
+test("a requester's messages reach the agent, prove nothing, and cannot carry codes", async () => {
+  const emp1 = await as(WHO.emp1, "app");
+  const a = await as(WHO.agent);
+  const text = "<b>Urgent</b>, please call me on +1 555 0199";
+  const { id } = await emp1.ok("me/requests", { action: "password_reset", message: text });
+  await a.ok(`agent/requests/${id}/claim`);
+  const before = await detail(a, id);
+  assert.deepEqual(before.messages.map((m: any) => m.body), [text]);
+  await emp1.ok(`me/requests/${id}/messages`, { message: "I am at my desk until 5" });
+  const after = await detail(a, id);
+  assert.equal(after.messages.length, 2);
+  assert.deepEqual([after.band, after.state, after.steps], [before.band, before.state, before.steps]);
+
+  for (const bad of ["my code is 123456", "password: hunter2", "482913", "", "x".repeat(501)]) {
+    assert.equal((await emp1.post(`me/requests/${id}/messages`, { message: bad })).status, 400, bad.slice(0, 20));
+  }
+  assert.equal((await emp1.post("me/requests", { action: "mfa_reset", message: "the PIN is 4821" })).status, 400);
+  assert.equal((await emp1.get("me")).body.requests.length, 1, "a refused message opens no request");
+  assert.equal((await (await as(WHO.emp2, "app")).post(`me/requests/${id}/messages`, { message: "hello" })).status, 404);
+  for (let i = 0; i < 8; i++) await emp1.ok(`me/requests/${id}/messages`, { message: "hello" });
+  assert.equal((await emp1.post(`me/requests/${id}/messages`, { message: "hello" })).status, 429);
+  await emp1.ok(`me/requests/${id}/respond`, { decision: "deny" });
+  assert.equal((await emp1.post(`me/requests/${id}/messages`, { message: "hello" })).status, 409, "closed");
+});

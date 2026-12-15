@@ -11,6 +11,7 @@ import { ACTION_LABEL, atLeast, VERDICT, type Action } from "./types.ts";
 import { approvals, isDone, load, planOf, prepare, refresh, steps, type ApprovalRow, type StepRow } from "./verification.ts";
 
 const LIVE = ["open", "unlocked", "link_sent"];
+const messagesOn = (id: string) => all<{ body: string; at: number }>("SELECT body, at FROM request_messages WHERE request_id = ? ORDER BY id", id);
 const nameOf = (id: string | null) => (id ? (get<{ name: string }>("SELECT name FROM users WHERE id = ?", id)?.name ?? id) : null);
 const latestAssessment = (id: string) => {
   const a = get<{ score: number; signals: string; tripwires: string; policy_version: number; at: number }>(
@@ -76,6 +77,7 @@ export async function agentDetail(actor: Actor, id: string) {
     actionLabel: ACTION_LABEL[r.action],
     actionDetail: r.action_detail,
     notes: r.notes,
+    messages: messagesOn(id),
     band: r.band,
     state: r.state,
     verdict: VERDICT[r.state],
@@ -111,6 +113,8 @@ export function employeeHome(actor: Actor) {
     return {
       id: r.id, action: ACTION_LABEL[r.action], actionDetail: r.action_detail, createdAt: r.created_at, startedIn: r.origin === "portal" ? "the employee portal" : "the help desk",
       status: EMPLOYEE_STATUS[r.state],
+      messages: messagesOn(r.id),
+      canMessage: LIVE.includes(r.state),
       canConfirm: inApp && r.state === "open" && !isFrozen(actor.id) && steps(r).findLast((s) => s.kind === "app")?.status === "pending",
       canDeny: inApp && LIVE.includes(r.state),
       canReport: inApp && r.state !== "frozen" && r.state !== "denied",
@@ -189,7 +193,7 @@ export function securityDetail(id: string) {
   const r = refresh(id);
   return {
     ...brief(r), employeeId: r.account_id, state: r.state, verdict: VERDICT[r.state], agent: nameOf(r.agent_id), channel: r.contact_channel, claim: JSON.parse(r.claim) as Claim,
-    device: r.device_state, callbackOffered: r.callback_offered, pressure: JSON.parse(r.pressure) as string[], unavailable: JSON.parse(r.unavailable) as unknown[], notes: r.notes,
+    device: r.device_state, callbackOffered: r.callback_offered, pressure: JSON.parse(r.pressure) as string[], unavailable: JSON.parse(r.unavailable) as unknown[], notes: r.notes, messages: messagesOn(id),
     linked: (JSON.parse(r.linked) as string[]).map((x) => ({ ...brief(load(x)), state: load(x).state, agent: nameOf(load(x).agent_id) })),
     assessments: all<{ score: number; band: string; signals: string; tripwires: string; policy_version: number; at: number }>("SELECT * FROM risk_assessments WHERE request_id = ? ORDER BY id DESC", id)
       .map((a) => ({ score: a.score, band: a.band, at: a.at, policyVersion: a.policy_version, signals: JSON.parse(a.signals) as Assessment["signals"], tripwires: (JSON.parse(a.tripwires) as TripwireId[]).map((t) => ({ id: t, label: TRIPWIRES[t] })) })),
