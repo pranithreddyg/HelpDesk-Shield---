@@ -29,12 +29,15 @@ export const newId = (prefix: string) => `${prefix}_${randomBytes(8).toString("h
 
 export const db = new DatabaseSync(join(dataDir, "app.db"));
 db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+// Databases made before the two portals have sessions with no portal. Drop them: people just sign in again.
+const sessionColumns = db.prepare("PRAGMA table_info(sessions)").all() as { name: string }[];
+if (sessionColumns.length && !sessionColumns.some((c) => c.name === "portal")) db.exec("DROP TABLE sessions");
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, title TEXT NOT NULL, roles TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sessions (
-  id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), device_id TEXT, device_kind TEXT, expires_at INTEGER NOT NULL
+  id_hash TEXT PRIMARY KEY, portal TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id), device_id TEXT, device_kind TEXT, expires_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY, account_id TEXT NOT NULL, origin TEXT NOT NULL, device_state TEXT NOT NULL,

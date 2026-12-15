@@ -51,6 +51,10 @@ export type Origin = (typeof ORIGINS)[number];
 
 export type Role = "employee" | "agent" | "manager" | "security_admin" | "identity_checker";
 
+/** Employees ask and confirm in one portal; staff verify and act in the other. Each has its own session. */
+export const PORTALS = ["request", "action"] as const;
+export type Portal = (typeof PORTALS)[number];
+
 export type Verdict = "Verified" | "Not verified" | "Suspected impersonation" | "Denied";
 export type State =
   | "open"

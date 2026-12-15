@@ -256,9 +256,28 @@ test("every endpoint enforces its role", async () => {
     for (const [role, who] of Object.entries(people)) {
       if (roles.includes(role as any)) continue;
       const c = await as(who);
-      assert.equal((await raw(method, p, {}, c.cookie)).status, 403, `${method} ${path} as ${role}`);
+      // Plain employees cannot even hold an action portal session.
+      assert.equal((await raw(method, p, {}, c.cookie)).status, role === "employee" ? 401 : 403, `${method} ${path} as ${role}`);
     }
   }
+});
+
+test("the two portals are separate: a session from one is worth nothing in the other", async () => {
+  assert.equal((await raw("POST", "session/action", { userId: WHO.lena })).status, 403, "employees cannot enter the action portal");
+  assert.equal((await raw("POST", "session/other", { userId: WHO.agent })).status, 400);
+  const request = (await raw("POST", "session/request", { userId: WHO.agent, device: "app" })).cookie;
+  const action = (await raw("POST", "session/action", { userId: WHO.agent })).cookie;
+  assert.equal((await raw("GET", "me", undefined, request)).status, 200);
+  assert.equal((await raw("GET", "agent/requests", undefined, action)).status, 200);
+  assert.equal((await raw("GET", "agent/requests", undefined, request)).status, 401);
+  assert.equal((await raw("GET", "me", undefined, action)).status, 401);
+  // Renaming the cookie does not help: the server remembers which portal each session belongs to.
+  assert.equal((await raw("GET", "agent/requests", undefined, request.replace("hds_request", "hds_action"))).status, 401);
+  assert.equal((await raw("GET", "me", undefined, action.replace("hds_action", "hds_request"))).status, 401);
+  // Signing out of one portal leaves the other alone.
+  await raw("DELETE", "session/request", undefined, `${request}; ${action}`);
+  assert.equal((await raw("GET", "me", undefined, request)).status, 401);
+  assert.equal((await raw("GET", "agent/requests", undefined, action)).status, 200);
 });
 
 test("agent and employee responses hold no stored values, internal reasons or links", async () => {

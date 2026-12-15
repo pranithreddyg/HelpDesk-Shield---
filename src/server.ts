@@ -18,8 +18,9 @@ const SAFE = {
 
 createServer(async (req, res) => {
   if (!req.url?.startsWith("/api/")) {
-    res.writeHead(req.url === "/" ? 200 : 404, { ...SAFE, "content-type": "text/html; charset=utf-8" });
-    return void res.end(req.url === "/" ? readFileSync(page) : "Not found");
+    const known = ["/", "/request", "/action"].includes(req.url ?? "");
+    res.writeHead(known ? 200 : 404, { ...SAFE, "content-type": "text/html; charset=utf-8" });
+    return void res.end(known ? readFileSync(page) : "Not found");
   }
   const chunks: Buffer[] = [];
   let size = 0;

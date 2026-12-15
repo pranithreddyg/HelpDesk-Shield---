@@ -20,9 +20,21 @@ Needs Node.js 24 or newer and nothing else: there are no packages to install.
 `run.sh` uses Node from `.node/` if present, then other copies it knows about, then the one on your PATH. It also turns on
 the demo controls on the Security screen. Start with `DEMO_CONTROLS=0 ./run.sh` to hide them.
 
+## Two portals
+
+| Portal | Address | For | What happens there |
+|---|---|---|---|
+| Request | `/request` | Every employee | Ask for help, confirm or deny, press "This wasn't me", open one-time links |
+| Action | `/action` | Staff only | Log contacts, verify, approve, perform the action, review incidents, policy and audit |
+
+Each portal has its own sign-in, and the server rejects one portal's session in the other. Employees with no staff role
+cannot sign in to the action portal. You can keep both open side by side in one browser.
+
+People who phone, chat, email or walk up never sign in, so an agent logs those contacts in the action portal.
+
 ## The four demos
 
-Pick a person on the first screen, and use "Switch person" to change. The agent's form has a button that fills in each call.
+Open both portals and pick a person in each. Use "Switch person" to change. "Log a contact" has a button that fills in each call.
 
 1. **Normal reset.** Lena (employee) sends a password reset and confirms it. Callum (agent) picks it up, calls back and
    performs it. Lena opens the link in her app. Medium risk.
@@ -48,7 +60,7 @@ rules for every request under "Why?". Agents see neutral wording, and the employ
 | `src/lib/verification.ts` | Request state, time limits, tokens |
 | `src/lib/actions.ts` | Action service, the only part that can change accounts |
 | `src/lib/workflow.ts` | What each role can do |
-| `src/lib/api.ts` | Every endpoint with the roles allowed to call it |
+| `src/lib/api.ts` | Every endpoint with its portal and the roles allowed to call it |
 | `src/lib/identity/` | Typed interfaces, read-only directory client, mock identity server |
 | `src/page.html`, `src/server.ts` | The web page and the server |
 

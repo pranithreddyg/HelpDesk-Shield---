@@ -54,9 +54,11 @@ export class Client {
   }
 }
 export async function as(id: string, device: "app" | "laptop" | "none" = "none") {
-  const r = await raw("POST", "session", { userId: id, device });
+  // One person with both portals open. Employees without a staff role only get the request portal.
+  const r = await raw("POST", "session/request", { userId: id, device });
   if (r.status !== 200) throw new Error(r.text);
-  return new Client(r.cookie);
+  const staff = await raw("POST", "session/action", { userId: id });
+  return new Client(`${r.cookie}; ${staff.cookie}`);
 }
 
 export const nameOf = (id: string) => PEOPLE.find((p) => p.id === id)!.name;

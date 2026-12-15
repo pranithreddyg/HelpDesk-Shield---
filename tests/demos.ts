@@ -44,17 +44,23 @@ try {
     await sleep(200);
     writeFileSync(join(shots, `${name}.png`), Buffer.from((await cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: true })).data, "base64"));
   };
+  const go = async (portal: string) => {
+    await cdp("Page.navigate", { url: `http://localhost:${PORT}/${portal}` });
+    await until(() => js(`location.pathname === "/${portal}" && !!document.querySelector("#main h1")`), `${portal} page`);
+  };
+  const REQUESTERS = ["E1013", "E1002", "E1016"];
   const be = async (id: string) => {
+    await go(REQUESTERS.includes(id) ? "request" : "action");
     if (await js(`!!document.querySelector("[data-do=out]")`)) await click("[data-do=out]");
     await see("Who are you playing?");
     await click(`[data-in=${id}]`);
-    await until(() => js(`!!document.querySelector("#live")?.innerHTML`), "screen");
+    await until(() => js(`!!document.querySelector("[data-do=out]") && !!document.querySelector("#live")?.innerHTML`), "screen");
   };
   const step = (s: string) => console.log(`  ok  ${s}`);
   await cdp("Runtime.enable");
-  await cdp("Page.navigate", { url: `http://localhost:${PORT}/` });
-  await see("Who are you playing?");
-  await shot("0-sign-in");
+  await go("");
+  await see("Asking and acting are kept apart");
+  await shot("0-front");
 
   console.log("Demo 1: normal password reset");
   await be("E1013");
@@ -78,13 +84,13 @@ try {
 
   console.log("Demo 2: fake CFO");
   await be("E1006");
+  await click("[data-tab=intake]");
   await click("[data-fill=cfo]");
   await click("form[data-form=agent] button.go");
   await see("Critical");
   await see("0 of 4 steps done");
   await shot("2-critical");
   await be("E1002");
-  await js(`document.querySelector("[data-tab=portal]").click()`);
   await see("MFA reset");
   await shot("2-real-cfo");
   await click("[data-answer=not_me]");
@@ -96,6 +102,7 @@ try {
   step("Critical, then frozen by the real CFO");
 
   console.log("Demo 3: lost phone");
+  await click("[data-tab=intake]");
   await click("[data-fill=lost]");
   await click("form[data-form=agent] button.go");
   await see("High");
@@ -124,6 +131,7 @@ try {
 
   console.log("Demo 4: attacker tries a second agent");
   await be("E1007");
+  await click("[data-tab=intake]");
   await click("[data-fill=cfo]");
   await click("form[data-form=agent] button.go");
   await see("Related earlier request");

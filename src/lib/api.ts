@@ -1,14 +1,14 @@
 // Every endpoint is a row in ROUTES and must name its roles, so nothing can be added without a role check.
 import { actionService } from "./actions.ts";
 import { audit } from "./audit.ts";
-import { currentActor, signIn, signOut, type Actor } from "./auth.ts";
+import { currentActor, isStaff, signIn, signOut, type Actor } from "./auth.ts";
 import { all } from "./db.ts";
 import { DirectoryConfigError } from "./identity/directory.ts";
 import { directReset, onlineStatus, setOnline } from "./identity/mock-server.ts";
 import { IdentityUnavailable } from "./identity/types.ts";
 import { reconcileSideDoor, resolveIncident } from "./incidents.ts";
 import { activePolicy, decidePolicy, listPolicies, proposePolicy, SIGNALS } from "./policy.ts";
-import { ACTIONS, ApiError, CHANNELS, must, ORIGINS, PRESSURE, REASONS, type Action, type Role, type Unavailable } from "./types.ts";
+import { ACTIONS, ApiError, CHANNELS, must, ORIGINS, PORTALS, PRESSURE, REASONS, type Action, type Portal, type Role, type Unavailable } from "./types.ts";
 import * as views from "./views.ts";
 import * as flow from "./workflow.ts";
 
@@ -43,6 +43,9 @@ const actionDetail = (action: Action, v: unknown) => (action === "permission_ele
 
 const demoControls = () => process.env.DEMO_CONTROLS === "1";
 const ok = { ok: true };
+const portalOf = (id: string): Portal => oneOf(id, PORTALS, "Portal");
+/** The path decides which portal's session counts, so one portal's sign-in is worth nothing in the other. */
+const portalFor = (path: string): Portal => (path === "me" || path.startsWith("me/") ? "request" : "action");
 
 // ---- Routes -------------------------------------------------------------------------------------
 
@@ -53,16 +56,17 @@ const MANAGER: Role[] = ["manager"];
 const SECURITY: Role[] = ["security_admin"];
 
 export const ROUTES: Route[] = [
-  ["GET", "session", "public", ({ req }) => ({
-    user: currentActor(req),
+  ["GET", "session/:id", "public", ({ req, id }) => ({
+    user: currentActor(req, portalOf(id)),
     demoControls: demoControls(),
-    accounts: all<{ id: string; name: string; title: string; roles: string }>("SELECT * FROM users ORDER BY id").map((u) => ({ ...u, roles: JSON.parse(u.roles) as Role[] })),
+    accounts: all<{ id: string; name: string; title: string; roles: string }>("SELECT * FROM users ORDER BY id").map((u) => ({ ...u, roles: JSON.parse(u.roles) as Role[] }))
+      .filter((u) => id === "request" || isStaff(u.roles)),
   })],
-  ["POST", "session", "public", async ({ body }) => {
-    const cookie = await signIn(str(body.userId, "Account"), oneOf(body.device ?? "none", ["app", "laptop", "none"], "Device"));
+  ["POST", "session/:id", "public", async ({ id, body }) => {
+    const cookie = await signIn(portalOf(id), str(body.userId, "Account"), oneOf(body.device ?? "none", ["app", "laptop", "none"], "Device"));
     return Response.json(ok, { headers: { "set-cookie": cookie } });
   }],
-  ["DELETE", "session", "public", ({ req }) => Response.json(ok, { headers: { "set-cookie": signOut(req) } })],
+  ["DELETE", "session/:id", "public", ({ req, id }) => Response.json(ok, { headers: { "set-cookie": signOut(req, portalOf(id)) } })],
 
   ["GET", "me", ANYONE, ({ actor }) => views.employeeHome(actor)],
   ["POST", "me/requests", ANYONE, async ({ actor, body }) => {
@@ -192,9 +196,10 @@ export async function handle(req: Request): Promise<Response> {
     const hit = find(req.method, path);
     must(hit, 404, "Not found");
     const { route, id } = hit;
-    actor = currentActor(req);
     if (route[2] !== "public") {
-      must(actor, 401, "Sign in first");
+      const portal = portalFor(route[1]);
+      actor = currentActor(req, portal);
+      must(actor, 401, `Sign in to the ${portal} portal first`);
       if (!route[2].some((r) => actor!.roles.includes(r))) {
         audit("access.refused", actor.id, { detail: { method: req.method, path: route[1] } });
         throw new ApiError(403, "Your role cannot do this");
