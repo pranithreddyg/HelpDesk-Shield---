@@ -54,7 +54,8 @@ const FLOOR: Record<Action, Band> = {
   permission_elevation: "High",
 };
 
-export const DEFAULT_SETTINGS: Settings = {
+/** Backups and approvers are people, so they come from the seed data. */
+export const DEFAULT_SETTINGS: Omit<Settings, "backups" | "approvers" | "securityApprovers"> = {
   weights: Object.fromEntries(Object.entries(SIGNALS).map(([k, v]) => [k, v[0]])) as Settings["weights"],
   bands: { medium: 25, high: 50, critical: 80 },
   minimums: FLOOR,
@@ -64,9 +65,6 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   rates: { lookupsPerAgentHour: 30, promptsPerAccountHour: 5, callbacksPerRequestHour: 5 },
   sharedLines: ["+1 555 0100"],
-  backups: { E1001: "E1003", E1003: "E1001", E1004: "E1003", E1014: "E1015", E1015: "E1014", E1010: "E1003" },
-  approvers: { E1001: "E1003" },
-  securityApprovers: ["E1010", "E1011", "E1012"],
 };
 
 /** A policy can tighten the rules but not push them below what the spec guarantees. */
@@ -100,7 +98,7 @@ export function validateSettings(input: unknown): Settings {
   const bands = { medium: int(b.medium, 1, 1000, "Medium band"), high: int(b.high, 1, 1000, "High band"), critical: int(b.critical, 1, 1000, "Critical band") };
   if (!(bands.medium < bands.high && bands.high < bands.critical)) bad("Bands must rise: Medium, High, Critical");
   if (!Array.isArray(s.sharedLines) || s.sharedLines.some((x) => typeof x !== "string" || !x.trim())) bad("Shared lines must be a list of numbers");
-  if (!Array.isArray(s.securityApprovers) || s.securityApprovers.length < 2) bad("Name at least two security approvers");
+  if (!Array.isArray(s.securityApprovers) || !s.securityApprovers.length) bad("Name at least one security approver");
   return {
     weights: Object.fromEntries(Object.keys(SIGNALS).map((k) => [k, int(w[k], 0, 100, `Weight ${k}`)])) as Settings["weights"],
     bands,

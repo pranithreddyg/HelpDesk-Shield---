@@ -1,7 +1,7 @@
 // Every endpoint is a row in ROUTES and must name its roles, so nothing can be added without a role check.
 import { actionService } from "./actions.ts";
 import { audit } from "./audit.ts";
-import { currentActor, isStaff, signIn, signOut, type Actor } from "./auth.ts";
+import { canEnter, currentActor, signIn, signOut, type Actor } from "./auth.ts";
 import { all } from "./db.ts";
 import { DirectoryConfigError } from "./identity/directory.ts";
 import { directReset, onlineStatus, setOnline } from "./identity/mock-server.ts";
@@ -49,7 +49,7 @@ const portalFor = (path: string): Portal => (path === "me" || path.startsWith("m
 
 // ---- Routes -------------------------------------------------------------------------------------
 
-const ANYONE: Role[] = ["employee"]; // every staff account holds the employee role
+const ANYONE: Role[] = ["employee"];
 const AGENT: Role[] = ["agent"];
 const CHECKER: Role[] = ["identity_checker"];
 const MANAGER: Role[] = ["manager"];
@@ -60,7 +60,7 @@ export const ROUTES: Route[] = [
     user: currentActor(req, portalOf(id)),
     demoControls: demoControls(),
     accounts: all<{ id: string; name: string; title: string; roles: string }>("SELECT * FROM users ORDER BY id").map((u) => ({ ...u, roles: JSON.parse(u.roles) as Role[] }))
-      .filter((u) => id === "request" || isStaff(u.roles)),
+      .filter((u) => canEnter(portalOf(id), u.roles)),
   })],
   ["POST", "session/:id", "public", async ({ id, body }) => {
     const cookie = await signIn(portalOf(id), str(body.userId, "Account"), oneOf(body.device ?? "none", ["app", "laptop", "none"], "Device"));

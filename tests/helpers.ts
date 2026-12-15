@@ -7,10 +7,13 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "hds-test-"));
 process.env.DEMO_CONTROLS = "1";
 const lib = "../src/lib";
 export const D = (await import(`${lib}/db.ts`)) as typeof import("../src/lib/db.ts");
-export const { seed, PEOPLE, mobileOf } = (await import(`${lib}/seed.ts`)) as typeof import("../src/lib/seed.ts");
+export const { seed, mobileOf, DEMO } = (await import(`${lib}/seed.ts`)) as typeof import("../src/lib/seed.ts");
 export const api = (await import(`${lib}/api.ts`)) as typeof import("../src/lib/api.ts");
 export const { actionService } = (await import(`${lib}/actions.ts`)) as typeof import("../src/lib/actions.ts");
 export const mock = (await import(`${lib}/identity/mock-server.ts`)) as typeof import("../src/lib/identity/mock-server.ts");
+
+const { CAST } = (await import("./cast.ts")) as typeof import("./cast.ts");
+export const PEOPLE = CAST.people;
 
 let offset = 0;
 D.clock.now = () => Date.now() + offset;
@@ -18,7 +21,7 @@ export const wait = (ms: number) => void (offset += ms);
 export function reset() {
   offset = 0;
   mock.onlineStatus();
-  seed();
+  seed(CAST);
 }
 export function idp(sql: string, ...p: (string | number | null)[]) {
   const c = new DatabaseSync(mock.identityPath);
@@ -28,7 +31,7 @@ export function idp(sql: string, ...p: (string | number | null)[]) {
 
 export const WHO = {
   ceo: "E1001", cfo: "E1002", coo: "E1003", admin: "E1005", agent: "E1006", agent2: "E1007", checker: "E1008", checker2: "E1009",
-  sec: "E1010", sec2: "E1011", sec3: "E1012", lena: "E1013", lenaMgr: "E1014", jonah: "E1016", jonahMgr: "E1015",
+  sec: "E1010", sec2: "E1011", sec3: "E1012", emp1: "E1013", emp1Mgr: "E1014", emp2: "E1016", emp2Mgr: "E1015",
 };
 
 type Res = { status: number; body: any; text: string };

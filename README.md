@@ -36,14 +36,24 @@ People who phone, chat, email or walk up never sign in, so an agent logs those c
 
 Open both portals and pick a person in each. Use "Switch person" to change. "Log a contact" has a button that fills in each call.
 
-1. **Normal reset.** Lena (employee) sends a password reset and confirms it. Callum (agent) picks it up, calls back and
-   performs it. Lena opens the link in her app. Medium risk.
-2. **Fake CFO.** Callum presses "Fake CFO call" and opens the request. It is Critical because the caller offered a new
-   number. Dorian, the real CFO, presses "This wasn't me" and the account is frozen.
-3. **Lost phone.** Callum presses "Lost phone" and arranges a video check. Samuel (checker) and Bridget (manager) confirm,
-   Bridget approves, Callum performs it, and Jonah opens the link from email. High risk.
-4. **Second try.** Noor, a different agent, gets the same fake CFO call. The app links it, forces Critical and alerts
-   Helena (security), who can see why.
+1. **Normal reset.** Employee 1 asks for a password reset and confirms it on their phone. Agent 1 picks it up, calls back
+   and performs it. Employee 1 opens the link in their app. Medium risk.
+2. **Fake CFO.** Agent 1 presses "Fake CFO call" and opens the request. It is Critical because the caller offered a new
+   number. Employee 2, the real CFO, presses "This wasn't me" and the account is frozen.
+3. **Lost phone.** Agent 1 presses "Lost phone" and arranges a video check. The Identity Checker and Manager confirm, the
+   Manager approves, Agent 1 performs it, and Employee 3 opens the link from email on another device. High risk.
+4. **Second try.** Agent 2 gets the same fake CFO call. The app links it, forces Critical and alerts the Security Admin,
+   who can see why.
+
+## Who is in it
+
+**Request portal:** Employees 1 to 10. 1 to 3 star in the demos. 4 has an admin account, 5 is on leave, 6 is serving
+notice, 7 changed phone number 2 days ago, 8 has no registered phone, 9 has missing records and 10 is ordinary.
+A "Former Employee" (E1011) is in the directory but cannot sign in. Log a contact in that name to see a Denied request.
+
+**Action portal:** Help Desk Agent 1, Help Desk Agent 2, Identity Checker, Manager and Security Admin.
+
+After pulling a version that changes these accounts, run `./run.sh seed` once.
 
 ## How risk is decided
 
@@ -74,7 +84,8 @@ To connect a real identity server, replace `identity/directory.ts` and `identity
 - Risk weights are set by hand, not learned from real incidents.
 - The agent records how a callback went. A dishonest agent could record a false result, so credential changes also need
   the employee's app confirmation or an identity check.
-- The app treats a manager as absent only if the directory says so. Otherwise the named backup can also approve.
+- The demo has one Security Admin and one Manager. A policy change can be proposed but not approved, because a second
+  security admin must approve it, and there is no backup if either person is unavailable. The tests cover both with a larger cast.
 - Changes made directly in the identity system are detected when the Security screen is open, not by a background job.
 - The policy screen edits weights, bands, limits and shared lines. Minimum bands, backups and approvers can be changed
   only through the API.

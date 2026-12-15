@@ -48,12 +48,11 @@ try {
     await cdp("Page.navigate", { url: `http://localhost:${PORT}/${portal}` });
     await until(() => js(`location.pathname === "/${portal}" && !!document.querySelector("#main h1")`), `${portal} page`);
   };
-  const REQUESTERS = ["E1013", "E1002", "E1016"];
-  const be = async (id: string) => {
-    await go(REQUESTERS.includes(id) ? "request" : "action");
+  const be = async (id: string, device = "none") => {
+    await go(id.startsWith("E") ? "request" : "action");
     if (await js(`!!document.querySelector("[data-do=out]")`)) await click("[data-do=out]");
     await see("Who are you playing?");
-    await click(`[data-in=${id}]`);
+    await click(`[data-in=${id}][data-device=${device}]`);
     await until(() => js(`!!document.querySelector("[data-do=out]") && !!document.querySelector("#live")?.innerHTML`), "screen");
   };
   const step = (s: string) => console.log(`  ok  ${s}`);
@@ -62,12 +61,18 @@ try {
   await see("Asking and acting are kept apart");
   await shot("0-front");
 
+  for (const p of ["request", "action"]) {
+    await go(p);
+    await see("Who are you playing?");
+    await shot(`0-${p}`);
+  }
+
   console.log("Demo 1: normal password reset");
-  await be("E1013");
+  await be("E1001", "app");
   await click("form[data-form=portal] button.go");
   await click("[data-answer=confirm]");
   await see("Waiting for checks");
-  await be("E1006");
+  await be("S2021");
   await click("[data-claim]");
   await click("[data-post=callback]");
   await until(() => js(`(()=>{const s=document.querySelector("[name=statedAction]");if(s)s.value="password_reset";return !!s})()`), "call form");
@@ -77,26 +82,26 @@ try {
   await shot("1-unlocked");
   await click("[data-post=execute]");
   await see("Verified, link sent");
-  await be("E1013");
+  await be("E1001", "app");
   await click("form[data-form=link] button");
   await see("Completed");
   step("Medium, app confirmation and callback, link used in the app");
 
   console.log("Demo 2: fake CFO");
-  await be("E1006");
+  await be("S2021");
   await click("[data-tab=intake]");
   await click("[data-fill=cfo]");
   await click("form[data-form=agent] button.go");
   await see("Critical");
   await see("0 of 4 steps done");
   await shot("2-critical");
-  await be("E1002");
+  await be("E1002", "app");
   await see("MFA reset");
   await shot("2-real-cfo");
   await click("[data-answer=not_me]");
   await see("Reported");
-  await be("E1006");
-  await click("[data-pick]", "Dorian");
+  await be("S2021");
+  await click("[data-pick]", "Employee 2");
   await see("Suspected impersonation");
   await shot("2-frozen");
   step("Critical, then frozen by the real CFO");
@@ -108,10 +113,10 @@ try {
   await see("High");
   await click("[data-post=id-check][data-method=video]");
   await see("supervised video check arranged");
-  await be("E1008");
+  await be("S2023");
   await click("form[data-form=check] button", "It is them");
   await see("No checks are waiting");
-  await be("E1015");
+  await be("S2024");
   await click("[data-tab=checks]");
   await until(() => js(`(()=>{const c=document.querySelector("[name=knows]");if(c)c.checked=true;return !!c})()`), "manager check");
   await click("form[data-form=check] button", "It is them");
@@ -119,24 +124,24 @@ try {
   await click("[data-tab=approvals]");
   await click("[data-approve=approve]");
   await see("approved");
-  await be("E1006");
-  await click("[data-pick]", "Jonah");
+  await be("S2021");
+  await click("[data-pick]", "Employee 3");
   await see("Unlocked");
   await click("[data-post=execute]");
   await see("Verified, link sent");
-  await be("E1016");
+  await be("E1003");
   await click("form[data-form=link] button");
   await see("Completed");
   step("High, video check and manager approval, link used from email");
 
   console.log("Demo 4: attacker tries a second agent");
-  await be("E1007");
+  await be("S2022");
   await click("[data-tab=intake]");
   await click("[data-fill=cfo]");
   await click("form[data-form=agent] button.go");
   await see("Related earlier request");
   await see("Security review");
-  await be("E1010");
+  await be("S2025");
   await click("[data-tab=security]");
   await see("requested again");
   await click("[data-pick]", "See why");

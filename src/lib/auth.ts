@@ -10,7 +10,7 @@ const readCookie = (req: Request, portal: Portal) => {
   const name = `hds_${portal}=`;
   return req.headers.get("cookie")?.split(/;\s*/).find((c) => c.startsWith(name))?.slice(name.length);
 };
-export const isStaff = (roles: Role[]) => roles.some((r) => r !== "employee");
+export const canEnter = (portal: Portal, roles: Role[]) => (portal === "request" ? roles.includes("employee") : roles.some((r) => r !== "employee"));
 
 export function currentActor(req: Request, portal: Portal): Actor | null {
   const raw = readCookie(req, portal);
@@ -28,7 +28,7 @@ const cookie = (portal: Portal, value: string, maxAge: number) => `hds_${portal}
 export async function signIn(portal: Portal, userId: string, device: "app" | "laptop" | "none") {
   const user = get<{ roles: string }>("SELECT roles FROM users WHERE id = ?", userId);
   must(user, 401, "Unknown test account");
-  must(portal === "request" || isStaff(JSON.parse(user.roles)), 403, "The action portal is for staff who handle requests");
+  must(canEnter(portal, JSON.parse(user.roles)), 403, portal === "request" ? "The request portal is for employees who need help" : "The action portal is for staff who handle requests");
   let deviceId: string | null = null;
   if (device !== "none") {
     const rec = await directory.getEmployee(userId);

@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import {
-  actionService, api, approve, as, call, callback, changes, confirm, D, detail, idp, linkOf, mobileOf, mock, nameOf, PEOPLE, raw, reset, tokenRow, trips, wait, WHO,
+  actionService, api, approve, as, call, callback, changes, confirm, D, DEMO, detail, idp, linkOf, mobileOf, mock, nameOf, PEOPLE, raw, reset, seed, tokenRow, trips, wait, WHO,
 } from "./helpers.ts";
 import { tokenFor } from "../src/lib/verification.ts";
 
@@ -14,21 +14,21 @@ const LOST = [{ channel: "registered app", reason: "lost" }, { channel: "work mo
 const DOC = "Employee badge";
 
 test("demo 1: password reset from the portal clears at Medium with app and callback", async () => {
-  const lena = await as(WHO.lena, "app");
+  const emp1 = await as(WHO.emp1, "app");
   const agent = await as(WHO.agent);
-  const { id } = await lena.ok("me/requests", { action: "password_reset" });
+  const { id } = await emp1.ok("me/requests", { action: "password_reset" });
   await agent.ok(`agent/requests/${id}/claim`);
   assert.equal((await detail(agent, id)).band, "Medium");
-  await lena.ok(`me/requests/${id}/respond`, { decision: "confirm" });
+  await emp1.ok(`me/requests/${id}/respond`, { decision: "confirm" });
   assert.equal((await agent.post(`agent/requests/${id}/execute`)).status, 409, "still locked after one step");
   assert.equal(await callback(agent, id, "password_reset"), "work mobile");
   assert.equal((await detail(agent, id)).verdict, "Verified");
   await agent.ok(`agent/requests/${id}/execute`);
-  const link = await linkOf(lena);
+  const link = await linkOf(emp1);
   assert.ok(link);
-  assert.equal(await linkOf(await as(WHO.lena, "none")), undefined, "the link shows only in the registered app");
-  await lena.ok("me/links", { token: link });
-  assert.equal((await lena.post("me/links", { token: link })).status, 403, "single use");
+  assert.equal(await linkOf(await as(WHO.emp1, "none")), undefined, "the link shows only in the registered app");
+  await emp1.ok("me/links", { token: link });
+  assert.equal((await emp1.post("me/links", { token: link })).status, 403, "single use");
   assert.equal((await detail(agent, id)).state, "completed");
   assert.equal(changes(), 1);
 });
@@ -59,28 +59,28 @@ test("demos 2 and 4: fake CFO is frozen, then linked and forced Critical with an
   assert.equal((await sec.post(`security/incidents/${inc.id}/resolve`, { findings: "x" })).status, 400);
   await sec.ok(`security/incidents/${inc.id}/resolve`, { method: "callback", findings: "Confirmed with the CFO" });
   assert.deepEqual(await trips(await call(a1, WHO.cfo, "mfa_reset")), []);
-  assert.ok((await trips(await call(a1, WHO.jonah, "mfa_reset", { contactChannel: ATTACKER }))).includes("T6"));
+  assert.ok((await trips(await call(a1, WHO.emp2, "mfa_reset", { contactChannel: ATTACKER }))).includes("T6"));
 });
 
 test("demo 3: lost phone passes a supervised video check and manager approval, link goes to email", async () => {
   const a = await as(WHO.agent);
-  const id = await call(a, WHO.jonah, "device_enrollment", { contactChannel: "+1 555 0177", unavailable: LOST });
+  const id = await call(a, WHO.emp2, "device_enrollment", { contactChannel: "+1 555 0177", unavailable: LOST });
   assert.equal((await detail(a, id)).band, "High");
-  assert.equal((await (await as(WHO.jonah, "app")).post(`me/requests/${id}/respond`, { decision: "confirm" })).status, 403, "a phone claimed lost can deny but not confirm");
+  assert.equal((await (await as(WHO.emp2, "app")).post(`me/requests/${id}/respond`, { decision: "confirm" })).status, 403, "a phone claimed lost can deny but not confirm");
   await a.ok(`agent/requests/${id}/id-check`, { method: "video" });
   await (await as(WHO.checker)).ok(`checker/checks/${id}`, { kind: "video_checker", result: "confirmed", documentType: DOC });
   assert.equal((await detail(a, id)).verdict, "Not verified");
-  await (await as(WHO.jonahMgr)).ok(`manager/checks/${id}`, { knowsPerson: true, result: "confirmed" });
-  assert.equal((await approve(WHO.jonahMgr, id)).status, 200);
+  await (await as(WHO.emp2Mgr)).ok(`manager/checks/${id}`, { knowsPerson: true, result: "confirmed" });
+  assert.equal((await approve(WHO.emp2Mgr, id)).status, 200);
   await a.ok(`agent/requests/${id}/execute`);
-  const jonah = await as(WHO.jonah, "none");
-  await jonah.ok("me/links", { token: await linkOf(jonah), value: "Replacement phone" });
+  const emp2 = await as(WHO.emp2, "none");
+  await emp2.ok("me/links", { token: await linkOf(emp2), value: "Replacement phone" });
   assert.equal((await detail(a, id)).state, "completed");
 });
 
 test("direct API calls cannot bypass verification", async () => {
   const a = await as(WHO.agent);
-  const id = await call(a, WHO.lena, "password_reset");
+  const id = await call(a, WHO.emp1, "password_reset");
   assert.equal((await a.post(`agent/requests/${id}/execute`)).status, 409);
   assert.equal((await a.post(`agent/requests/${id}/execute`, { state: "unlocked", role: "security_admin", token: "x" })).status, 409);
   assert.equal((await a.post(`agent/requests/${id}/callback-result`, { outcome: "confirmed", statedAction: "password_reset" })).status, 409, "no call was placed");
@@ -88,8 +88,8 @@ test("direct API calls cannot bypass verification", async () => {
   await a.ok(`agent/requests/${id}/callback-result`, { outcome: "confirmed", statedAction: "mfa_reset" });
   assert.ok(!(await detail(a, id)).steps.find((s: any) => s.kind === "callback").done, "wrong action named on the call");
   assert.equal((await (await as(WHO.agent2)).get(`agent/requests/${id}`)).status, 404);
-  assert.equal((await (await as(WHO.jonah, "app")).post(`me/requests/${id}/respond`, { decision: "confirm" })).status, 404);
-  assert.equal((await (await as(WHO.lena, "none")).post(`me/requests/${id}/respond`, { decision: "confirm" })).status, 403);
+  assert.equal((await (await as(WHO.emp2, "app")).post(`me/requests/${id}/respond`, { decision: "confirm" })).status, 404);
+  assert.equal((await (await as(WHO.emp1, "none")).post(`me/requests/${id}/respond`, { decision: "confirm" })).status, 403);
   assert.equal(changes(), 0);
 });
 
@@ -100,31 +100,31 @@ test("missing, unknown, expired, reused, cancelled and mismatched tokens are ref
     await confirm(who, id);
     return { id, t: tokenRow(id) };
   };
-  const { id, t } = await unlock(WHO.lena);
+  const { id, t } = await unlock(WHO.emp1);
   const token = tokenFor(t);
-  const good = { token, requestId: id, accountId: WHO.lena, action: "account_unlock" as const };
-  const other = await call(a, WHO.jonah, "account_unlock");
+  const good = { token, requestId: id, accountId: WHO.emp1, action: "account_unlock" as const };
+  const other = await call(a, WHO.emp2, "account_unlock");
   const refused = (x: object) => assert.rejects(actionService.perform({ ...good, ...x }), /no valid authorization/);
   await refused({ token: undefined });
   await refused({ token: "made-up" });
   await refused({ action: "password_reset" });
-  await refused({ accountId: WHO.jonah });
-  await refused({ requestId: other, accountId: WHO.jonah });
+  await refused({ accountId: WHO.emp2 });
+  await refused({ requestId: other, accountId: WHO.emp2 });
   assert.equal(changes(), 0);
   await actionService.perform(good);
   await refused({});
   assert.equal(changes(), 1);
-  const second = await unlock(WHO.jonah);
+  const second = await unlock(WHO.emp2);
   wait(10 * D.MIN);
-  await refused({ token: tokenFor(second.t), requestId: second.id, accountId: WHO.jonah });
+  await refused({ token: tokenFor(second.t), requestId: second.id, accountId: WHO.emp2 });
   assert.equal(D.get<any>("SELECT count(*) n FROM incidents WHERE type = 'token_anomaly'").n, 7);
   assert.equal(D.get("SELECT 1 FROM action_tokens WHERE hash = ?", token), undefined, "only hashes are stored");
 });
 
 test("time limits: token expiry repeats the last step, 60 minutes repeats everything", async () => {
   const a = await as(WHO.agent);
-  const id = await call(a, WHO.lena, "password_reset");
-  await confirm(WHO.lena, id);
+  const id = await call(a, WHO.emp1, "password_reset");
+  await confirm(WHO.emp1, id);
   await callback(a, id, "password_reset");
   wait(10 * D.MIN);
   let d = await detail(a, id);
@@ -136,8 +136,8 @@ test("time limits: token expiry repeats the last step, 60 minutes repeats everyt
 
 test("a rise in band cancels an issued token", async () => {
   const a = await as(WHO.agent);
-  const id = await call(a, WHO.lena, "account_unlock");
-  await confirm(WHO.lena, id);
+  const id = await call(a, WHO.emp1, "account_unlock");
+  await confirm(WHO.emp1, id);
   await a.ok(`agent/requests/${id}/observations`, { callbackOffered: ATTACKER });
   assert.equal((await a.post(`agent/requests/${id}/execute`)).status, 409);
   assert.ok(tokenRow(id).cancelled_at);
@@ -148,11 +148,11 @@ test("self-approval, self-checking and self-release are refused", async () => {
   const own = await as(WHO.agent);
   assert.equal((await own.post("agent/requests", { name: nameOf(WHO.agent), origin: "phone", action: "account_unlock" })).status, 403);
 
-  // Noor is an agent and an identity checker, and opened this request.
-  const noor = await as(WHO.agent2);
-  const id = await call(noor, WHO.jonah, "device_enrollment", { unavailable: LOST });
-  await noor.ok(`agent/requests/${id}/id-check`, { method: "in_person" });
-  assert.equal((await noor.post(`checker/checks/${id}`, { kind: "in_person", result: "confirmed", documentType: DOC })).status, 403);
+  // This person is an agent and an identity checker, and opened this request.
+  const both = await as(WHO.agent2);
+  const id = await call(both, WHO.emp2, "device_enrollment", { unavailable: LOST });
+  await both.ok(`agent/requests/${id}/id-check`, { method: "in_person" });
+  assert.equal((await both.post(`checker/checks/${id}`, { kind: "in_person", result: "confirmed", documentType: DOC })).status, 403);
 
   // A checker cannot check their own account.
   const self = await call(a, WHO.checker, "device_enrollment", { unavailable: LOST });
@@ -160,13 +160,13 @@ test("self-approval, self-checking and self-release are refused", async () => {
   assert.equal((await (await as(WHO.checker)).post(`checker/checks/${self}`, { kind: "in_person", result: "confirmed", documentType: DOC })).status, 403);
 
   // A manager's own request goes to someone else, even if the row names them.
-  const mgr = await call(a, WHO.lenaMgr, "permission_elevation", { actionDetail: "Production support" });
-  await confirm(WHO.lenaMgr, mgr);
+  const mgr = await call(a, WHO.emp1Mgr, "permission_elevation", { actionDetail: "Production support" });
+  await confirm(WHO.emp1Mgr, mgr);
   await callback(a, mgr, "permission_elevation");
   const row = D.get<any>("SELECT * FROM approvals WHERE request_id = ?", mgr);
-  assert.notEqual(row.assigned_to, WHO.lenaMgr);
-  D.run("UPDATE approvals SET assigned_to = ? WHERE id = ?", WHO.lenaMgr, row.id);
-  assert.equal((await (await as(WHO.lenaMgr)).post(`approvals/${row.id}`, { decision: "approve" })).status, 403);
+  assert.notEqual(row.assigned_to, WHO.emp1Mgr);
+  D.run("UPDATE approvals SET assigned_to = ? WHERE id = ?", WHO.emp1Mgr, row.id);
+  assert.equal((await (await as(WHO.emp1Mgr)).post(`approvals/${row.id}`, { decision: "approve" })).status, 403);
 
   // A security admin cannot release their own account.
   const s = await call(a, WHO.sec, "password_reset");
@@ -178,15 +178,15 @@ test("self-approval, self-checking and self-release are refused", async () => {
 });
 
 test("manager and security approvals must come from different people", async () => {
-  D.run("UPDATE users SET roles = ? WHERE id = ?", '["employee","manager","security_admin"]', WHO.lenaMgr);
+  D.run("UPDATE users SET roles = ? WHERE id = ?", '["employee","manager","security_admin"]', WHO.emp1Mgr);
   const a = await as(WHO.agent);
-  const id = await call(a, WHO.lena, "password_reset", { callbackOffered: ATTACKER });
-  await confirm(WHO.lena, id);
+  const id = await call(a, WHO.emp1, "password_reset", { callbackOffered: ATTACKER });
+  await confirm(WHO.emp1, id);
   await callback(a, id, "password_reset");
-  assert.equal((await approve(WHO.lenaMgr, id)).status, 200);
+  assert.equal((await approve(WHO.emp1Mgr, id)).status, 200);
   const row = D.get<any>("SELECT id FROM approvals WHERE request_id = ? AND kind = 'security'", id);
-  D.run("UPDATE approvals SET assigned_to = ? WHERE id = ?", WHO.lenaMgr, row.id);
-  assert.equal((await (await as(WHO.lenaMgr)).post(`approvals/${row.id}`, { decision: "approve" })).status, 403);
+  D.run("UPDATE approvals SET assigned_to = ? WHERE id = ?", WHO.emp1Mgr, row.id);
+  assert.equal((await (await as(WHO.emp1Mgr)).post(`approvals/${row.id}`, { decision: "approve" })).status, 403);
   assert.equal((await detail(a, id)).verdict, "Not verified");
   assert.equal((await approve(WHO.sec2, id)).status, 200);
   assert.equal((await detail(a, id)).verdict, "Verified");
@@ -207,11 +207,11 @@ test("video checks cannot pass Critical or privileged requests; in-person can", 
   assert.equal((await detail(a, priv)).state, "completed");
 
   // A video check that already passed stops counting if the request becomes Critical.
-  const id = await call(a, WHO.jonah, "device_enrollment", { unavailable: LOST });
+  const id = await call(a, WHO.emp2, "device_enrollment", { unavailable: LOST });
   await a.ok(`agent/requests/${id}/id-check`, { method: "video" });
   await checker.ok(`checker/checks/${id}`, { kind: "video_checker", result: "confirmed", documentType: DOC });
   await a.ok(`agent/requests/${id}/observations`, { callbackOffered: ATTACKER });
-  assert.equal((await (await as(WHO.jonahMgr)).post(`manager/checks/${id}`, { knowsPerson: true, result: "confirmed" })).status, 409);
+  assert.equal((await (await as(WHO.emp2Mgr)).post(`manager/checks/${id}`, { knowsPerson: true, result: "confirmed" })).status, 409);
 });
 
 test("recently changed numbers are never called", async () => {
@@ -227,27 +227,27 @@ test("recently changed numbers are never called", async () => {
 
 test("an identity server outage blocks actions, but reporting still works", async () => {
   const a = await as(WHO.agent);
-  const id = await call(a, WHO.lena, "account_unlock");
-  const lena = await as(WHO.lena, "app");
-  await confirm(WHO.lena, id);
+  const id = await call(a, WHO.emp1, "account_unlock");
+  const emp1 = await as(WHO.emp1, "app");
+  await confirm(WHO.emp1, id);
   mock.setOnline(false);
   assert.equal((await a.post(`agent/requests/${id}/execute`)).status, 503);
-  assert.equal((await a.post("agent/requests", { name: "Lena Fischer", origin: "phone", action: "account_unlock" })).status, 503);
-  assert.equal((await lena.post(`me/requests/${id}/respond`, { decision: "not_me" })).status, 200);
+  assert.equal((await a.post("agent/requests", { name: nameOf(WHO.emp1), origin: "phone", action: "account_unlock" })).status, 503);
+  assert.equal((await emp1.post(`me/requests/${id}/respond`, { decision: "not_me" })).status, 200);
   mock.setOnline(true);
   assert.equal(changes(), 0);
 });
 
 test("a direct reset in the identity system raises an alert", async () => {
   const sec = await as(WHO.sec);
-  await sec.ok("demo", { directReset: WHO.lena });
+  await sec.ok("demo", { directReset: WHO.emp1 });
   const dash = (await sec.get("security/dashboard")).body;
   assert.equal(dash.incidents.filter((i: any) => i.type === "side_door").length, 1);
   assert.equal((await sec.get("security/dashboard")).body.incidents.length, 1, "alerts once");
 });
 
 test("every endpoint enforces its role", async () => {
-  const people: Record<string, string> = { employee: WHO.lena, agent: WHO.agent, manager: WHO.lenaMgr, security_admin: WHO.sec, identity_checker: WHO.checker };
+  const people: Record<string, string> = { employee: WHO.emp1, agent: WHO.agent, manager: WHO.emp1Mgr, security_admin: WHO.sec, identity_checker: WHO.checker };
   for (const [method, path, roles] of api.ROUTES) {
     if (roles === "public") continue;
     const p = path.replace(":id", "x");
@@ -263,7 +263,7 @@ test("every endpoint enforces its role", async () => {
 });
 
 test("the two portals are separate: a session from one is worth nothing in the other", async () => {
-  assert.equal((await raw("POST", "session/action", { userId: WHO.lena })).status, 403, "employees cannot enter the action portal");
+  assert.equal((await raw("POST", "session/action", { userId: WHO.emp1 })).status, 403, "employees cannot enter the action portal");
   assert.equal((await raw("POST", "session/other", { userId: WHO.agent })).status, 400);
   const request = (await raw("POST", "session/request", { userId: WHO.agent, device: "app" })).cookie;
   const action = (await raw("POST", "session/action", { userId: WHO.agent })).cookie;
@@ -286,16 +286,16 @@ test("agent and employee responses hold no stored values, internal reasons or li
   const open = (await a.get(`agent/requests/${id}`)).text;
   const me = (await (await as(WHO.admin, "app")).get("me")).text;
   const p = PEOPLE.find((x) => x.id === WHO.admin)!;
-  for (const secret of [p.id, p.title, "Tobias Renner", mobileOf(p.id), "example.com", "dev_", "T1", "T2", "weight", "score", "rivileged"]) {
+  for (const secret of [p.id, p.title, nameOf("E1004"), mobileOf(p.id), "example.com", "dev_", "T1", "T2", "weight", "score", "rivileged"]) {
     assert.ok(!open.includes(secret), `agent response contains ${secret}`);
   }
   for (const secret of ["Critical", "reasons", "band", "T1", "weight"]) assert.ok(!me.includes(secret), `employee response contains ${secret}`);
 
-  const reset = await call(a, WHO.lena, "password_reset");
-  await confirm(WHO.lena, reset);
+  const reset = await call(a, WHO.emp1, "password_reset");
+  await confirm(WHO.emp1, reset);
   await callback(a, reset, "password_reset");
   const exec = await a.post(`agent/requests/${reset}/execute`);
-  const link = await linkOf(await as(WHO.lena, "app"));
+  const link = await linkOf(await as(WHO.emp1, "app"));
   assert.ok(link && !(exec.text + (await a.get(`agent/requests/${reset}`)).text).includes(link));
 });
 
@@ -311,7 +311,7 @@ test("policy changes need a second security admin and cannot go below the floor"
 });
 
 test("the audit log refuses edits and detects an altered row", async () => {
-  await call(await as(WHO.agent), WHO.lena, "password_reset");
+  await call(await as(WHO.agent), WHO.emp1, "password_reset");
   const sec = await as(WHO.sec);
   assert.equal((await sec.get("audit")).body.chain.ok, true);
   assert.throws(() => D.run("UPDATE audit_events SET actor = 'x' WHERE seq = 3"), /append-only/);
@@ -327,4 +327,12 @@ test("only the action service imports the identity writer", () => {
   const dir = join(import.meta.dirname, "../src/lib");
   const users = readdirSync(dir).filter((f) => f.endsWith(".ts") && readFileSync(join(dir, f), "utf8").includes("identity/writer"));
   assert.deepEqual(users, ["actions.ts"]);
+});
+
+test("the demo has ten numbered employees who ask and five staff who act", async () => {
+  seed(DEMO);
+  const accounts = async (portal: string) => (await raw("GET", `session/${portal}`)).body.accounts.map((a: any) => a.name);
+  assert.deepEqual(await accounts("request"), Array.from({ length: 10 }, (_, i) => `Employee ${i + 1}`));
+  assert.deepEqual(await accounts("action"), ["Help Desk Agent 1", "Help Desk Agent 2", "Identity Checker", "Manager", "Security Admin"]);
+  assert.equal((await raw("POST", "session/request", { userId: "S2021" })).status, 403);
 });

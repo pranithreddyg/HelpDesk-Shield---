@@ -66,22 +66,20 @@ const allowed=()=>S.user?Object.keys(TABS).filter(t=>(t==="portal")===(PORTAL===
 
 function top_(){
   $("#top").innerHTML=h`<b>HelpDesk Shield${PORTAL&&h`: ${TITLE[PORTAL]}`}</b><nav>${allowed().map(t=>h`<button data-tab="${t}" ${t===tab?new Html('aria-current="page"'):""}>${TABS[t][0]}</button>`)}</nav>
-  ${S.user&&h`<span class="small">${S.user.name}, ${S.user.title}</span><button data-do="out">Switch person</button>`} ${PORTAL&&h`<a href="/${OTHER}" target="_blank">Open ${TITLE[OTHER].toLowerCase()}</a>`}`}
+  ${S.user&&h`<span class="small">${S.user.name}${PORTAL==="request"&&`, ${S.user.title}`}</span><button data-do="out">Switch person</button>`} ${PORTAL&&h`<a href="/${OTHER}" target="_blank">Open ${TITLE[OTHER].toLowerCase()}</a>`}`}
 
 // ---- Screens ----
-const CAST={request:[["E1013","app","Employee, on their phone","Demo 1"],["E1002","app","The real CFO, on their phone","Demo 2"],["E1016","none","Employee who lost their phone","Demo 3"]],
-action:[["E1006","none","Help desk agent","Logs calls and works the queue"],["E1007","none","Second agent","Also an identity checker"],["E1008","none","Identity checker","Checks photo ID"],["E1015","none","Manager","Approves for Sales"],["E1010","none","Security admin","Incidents, policy, audit"],["E1011","none","Second security admin","Approves policy changes"]]};
+const NOTES={E1001:"Demo 1: needs a password reset",E1002:"Demos 2 and 4: the attacker pretends to be this person",E1003:"Demo 3: lost their phone, so use another device",E1004:"Has a powerful admin account",E1005:"On leave",E1006:"Serving notice",E1007:"Phone number changed 2 days ago",E1008:"Has no registered phone",E1009:"Some company records are missing",E1010:"Nothing unusual",
+S2021:"Logs calls and works the queue",S2022:"Demo 4: the second agent the attacker tries",S2023:"Confirms who someone is, by video or in person",S2024:"Approves requests and joins video checks",S2025:"Approves Critical requests, releases freezes, reads the audit log"};
 const signin=()=>h`<h1>Who are you playing?</h1><p class="mute">${PORTAL==="request"?"Employees ask for help here, and confirm or stop anything requested on their account.":"Staff check who is asking here, then approve and perform the action."} Test accounts with fictional data.</p>
-<div class="grid cards">${CAST[PORTAL].map(([id,d,what,note])=>{const p=S.accounts.find(a=>a.id===id);return h`<button class="card" style="text-align:left" data-in="${id}" data-device="${d}"><b>${p.name}</b><br>${what}<br><span class="mute small">${note}</span></button>`})}</div>
-<div class="card" style="margin-top:16px"><h2>Anyone else</h2><div class="row"><select id="who" aria-label="Person" style="width:auto">${S.accounts.map(a=>h`<option value="${a.id}">${a.name}, ${a.title}</option>`)}</select>
-${PORTAL==="request"&&h`<select id="dev" aria-label="Device" style="width:auto">${opts({app:"on their registered phone",laptop:"on a registered laptop",none:"on an unregistered device"})}</select>`}<button class="go" data-do="in">Sign in</button></div></div>`;
+<div class="grid cards">${S.accounts.map(p=>h`<div class="card"><b>${p.name}</b><br>${PORTAL==="request"&&p.title}<p class="mute small">${NOTES[p.id]}</p><div class="row">${PORTAL==="request"?h`<button data-in="${p.id}" data-device="app">On their phone</button><button data-in="${p.id}" data-device="none">On another device</button>`:h`<button data-in="${p.id}" data-device="none">Sign in</button>`}</div></div>`)}</div>`;
 const front=()=>h`<h1>Asking and acting are kept apart</h1><p class="mute">Employees ask and confirm in one portal. Staff verify and act in the other. Each has its own sign-in, so you can open both side by side.</p>
 <div class="grid cards"><a class="card" href="/request" target="_blank"><h2>Request portal</h2>For every employee. Ask for help, confirm or deny a request, and press "This wasn't me".</a>
 <a class="card" href="/action" target="_blank"><h2>Action portal</h2>For staff only. Log calls, verify the person, approve, perform the action, and review incidents.</a></div>
-<div class="card" style="margin-top:16px"><h2>Four demos</h2><ol><li><b>Normal reset.</b> Request portal: Lena asks for a password reset and confirms it. Action portal: Callum picks it up, calls back and performs it. Lena opens the link in the request portal.</li>
-<li><b>Fake CFO.</b> Action portal: Callum presses "Fake CFO call" under Log a contact and opens the request. It is Critical. Request portal: Dorian presses "This wasn't me".</li>
-<li><b>Lost phone.</b> Action portal: Callum presses "Lost phone" and arranges a video check, Samuel and Bridget confirm, Bridget approves, Callum performs it. Request portal: Jonah opens the link from email.</li>
-<li><b>Second try.</b> After demo 2, Noor gets the same "Fake CFO call" in the action portal. The app links the two and alerts security.</li></ol></div>`;
+<div class="card" style="margin-top:16px"><h2>Four demos</h2><ol><li><b>Normal reset.</b> Request portal: Employee 1 asks for a password reset and confirms it. Action portal: Agent 1 picks it up, calls back and performs it. Employee 1 opens the link in the request portal.</li>
+<li><b>Fake CFO.</b> Action portal: Agent 1 presses "Fake CFO call" under Log a contact and opens the request. It is Critical. Request portal: Employee 2, the real CFO, presses "This wasn't me".</li>
+<li><b>Lost phone.</b> Action portal: Agent 1 presses "Lost phone" and arranges a video check. The Identity Checker and Manager confirm, the Manager approves, and Agent 1 performs it. Request portal: Employee 3, on another device, opens the link from email.</li>
+<li><b>Second try.</b> After demo 2, Agent 2 gets the same "Fake CFO call" in the action portal. The app links the two and alerts security.</li></ol></div>`;
 
 const actionPick=()=>h`<label>Action<select name="action" data-do="perm">${opts(ACTIONS,"password_reset")}</select></label><label class="perm" hidden>Permission<select name="actionDetail">${opts(PERMS)}</select></label>`;
 const valueBox=a=>a==="recovery_contact_change"?h`<label>New recovery email<input name="value" type="email" required></label>`:a==="device_enrollment"?h`<label>Name of the new device<input name="value" required value="New phone"></label>`:"";
@@ -124,7 +122,7 @@ live:x=>h`${!x.identityOnline&&h`<div class="lock v-den"><strong>Identity server
 ${x.d&&secDetail(x.d)}<div class="card" style="margin-bottom:16px"><h2>Incidents</h2>${x.incidents.length?x.incidents.map(i=>h`<div style="border-top:1px solid var(--line);padding:11px 0"><span class="tag ${i.status==="open"?(i.freezes?"Critical":"High"):""}">${i.status==="open"?(i.freezes?"Frozen":"Alert"):"Resolved"}</span> <b>${i.accountName}</b> ${i.summary} <span class="small mute">${time(i.opened_at)}</span>
 ${i.request_id&&h` <button class="small" data-pick="${i.request_id}">See why</button>`}${i.status==="open"?h`<form data-form="resolve" data-id="${i.id}" class="row" style="margin-top:8px">${!!i.freezes&&h`<select name="method" aria-label="How you confirmed" style="width:auto">${opts({callback:"Confirmed by callback",in_person:"Confirmed in person"})}</select>`}<input name="findings" required placeholder="What you found" aria-label="Findings" style="flex:1;min-width:180px;width:auto"><button>${i.freezes?"Release freeze":"Resolve"}</button></form>`:h`<div class="small mute">${i.resolvedBy}: ${i.findings}</div>`}</div>`):h`<p class="mute">No incidents.</p>`}</div>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:16px"><div class="card"><h2>Most targeted</h2>${x.targeted.length?h`<table><thead><tr><th>Employee</th><th>Risky attempts</th><th>Stopped</th></tr></thead><tbody>${x.targeted.map(t=>h`<tr><td>${t.name}</td><td>${t.attempts}</td><td>${t.stopped}</td></tr>`)}</tbody></table>`:h`<p class="mute">Nobody this week.</p>`}</div>
-${S.demoControls&&h`<div class="card"><h2>Demo controls</h2><p class="small mute">These act on the mock identity server, not on HelpDesk Shield.</p><div class="row"><button data-demo="${x.identityOnline?"off":"on"}">${x.identityOnline?"Take identity server offline":"Bring identity server back"}</button><button data-demo="reset">Reset Lena directly, bypassing the app</button></div></div>`}</div>
+${S.demoControls&&h`<div class="card"><h2>Demo controls</h2><p class="small mute">These act on the mock identity server, not on HelpDesk Shield.</p><div class="row"><button data-demo="${x.identityOnline?"off":"on"}">${x.identityOnline?"Take identity server offline":"Bring identity server back"}</button><button data-demo="reset">Reset Employee 1 directly, bypassing the app</button></div></div>`}</div>
 <div class="card scroll"><h2>Requests</h2><table><thead><tr><th>Account</th><th>Action</th><th>Band</th><th>Verdict</th><th>Channel</th><th>Agent</th><th>Linked</th><th></th></tr></thead><tbody>${x.requests.map(r=>h`<tr><td>${r.employee}</td><td>${r.action}</td><td>${tag(r.band)}</td><td>${r.verdict}</td><td>${r.channel??r.origin}</td><td>${r.agent}</td><td>${r.linked.length||""}</td><td><button class="small" data-pick="${r.requestId}">Why?</button></td></tr>`)}</tbody></table></div>`},
 
 policy:{form:()=>h`<h1>Policy</h1><p class="mute">One security admin proposes a change and a different one approves it.</p><div id="live"></div>`,load:()=>get("policy"),once:true,
@@ -167,13 +165,13 @@ async function boot(){document.body.className=PORTAL;if(PORTAL){document.title=`
   const a=allowed();await show(["agent","checks","security"].find(t=>a.includes(t)&&!(t==="checks"&&a.includes("agent")))??a[0]??"")}
 async function attempt(fn,done){try{const r=await fn();if(done)toast(done);await live(true);return r}catch(e){toast(e.message,true);await live(true)}}
 
-const FILL={cfo:{name:"Dorian Achterberg",employeeId:"E1002",manager:"Marguerite Solberg",contactChannel:"+1 555 0199",callbackOffered:"+1 555 0199",action:"mfa_reset",pressure:["urgency","authority"]},
-lost:{name:"Jonah Petrov",employeeId:"E1016",contactChannel:"+1 555 0177",action:"device_enrollment",un:{"registered app":"lost","work mobile":"lost"}},
-ok:{name:"Lena Fischer",employeeId:"E1013",contactChannel:"+1 555 0113",action:"password_reset"}};
+const FILL={cfo:{name:"Employee 2",employeeId:"E1002",manager:"Manager",contactChannel:"+1 555 0199",callbackOffered:"+1 555 0199",action:"mfa_reset",pressure:["urgency","authority"]},
+lost:{name:"Employee 3",employeeId:"E1003",contactChannel:"+1 555 0177",action:"device_enrollment",un:{"registered app":"lost","work mobile":"lost"}},
+ok:{name:"Employee 1",employeeId:"E1001",contactChannel:"+1 555 0101",action:"password_reset"}};
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b||b.type==="submit"&&b.closest("form"))return;const x=b.dataset;
   if(x.tab)return show(x.tab);
-  if(x.in||x.do==="in"){try{await api("POST","session/"+PORTAL,{userId:x.in??$("#who").value,device:x.in?x.device:$("#dev")?.value??"none"});await boot()}catch(err){toast(err.message,true)}return}
+  if(x.in){try{await api("POST","session/"+PORTAL,{userId:x.in,device:x.device});await boot()}catch(err){toast(err.message,true)}return}
   if(x.do==="out"){await api("DELETE","session/"+PORTAL);S.user=null;return show("")}
   if(x.do==="close"){picked=null;return live(true)}
   if(x.pick){picked=x.pick;await live(true);return $("#live").scrollIntoView({block:"start"})}
@@ -182,7 +180,7 @@ document.addEventListener("click",async e=>{
   if(x.post)return attempt(()=>api("POST",`agent/requests/${picked}/${x.post}`,x.method?{method:x.method}:{}),{prompt:"Prompt sent",callback:"Calling the number on file (simulated)",execute:"Done. Only the employee can see the result.","id-check":"Check arranged"}[x.post]);
   if(x.approve)return attempt(()=>api("POST",`approvals/${x.id}`,{decision:x.approve}),"Recorded");
   if(x.policy)return attempt(()=>api("POST",`policy/${x.id}`,{decision:x.policy}),"Recorded");
-  if(x.demo)return attempt(()=>api("POST","demo",x.demo==="reset"?{directReset:"E1013"}:{online:x.demo==="on"}),"Done");
+  if(x.demo)return attempt(()=>api("POST","demo",x.demo==="reset"?{directReset:"E1001"}:{online:x.demo==="on"}),"Done");
   if(x.fill){const f=b.closest("form"),v=FILL[x.fill];f.reset();for(const k of ["name","employeeId","manager","contactChannel","callbackOffered","action"])if(v[k])f.elements[k].value=v[k];
     f.querySelectorAll("[name=pressure]").forEach(c=>c.checked=!!v.pressure?.includes(c.value));f.querySelectorAll("[name=un]").forEach(s=>s.value=v.un?.[s.dataset.channel]??"");f.querySelector(".perm").hidden=true}});
 document.addEventListener("change",e=>{if(e.target.dataset.do==="perm")e.target.form.querySelector(".perm").hidden=e.target.value!=="permission_elevation"});
